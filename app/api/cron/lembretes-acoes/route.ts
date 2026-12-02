@@ -432,7 +432,8 @@ export async function GET(request: NextRequest) {
       await enviarEmailMicrosoft365({
         destinatarios: [destinatario],
         assunto: 'Ação pendente',
-        corpo: montarCorpoEmail(interacao)
+        corpo: montarCorpoEmail(interacao),
+        remetente: process.env.REMINDER_MAIL_SENDER?.trim() || undefined
       });
 
       const { error: erroAtualizacao } = await supabase
@@ -498,7 +499,8 @@ export async function GET(request: NextRequest) {
       await enviarEmailMicrosoft365({
         destinatarios: [destinatario],
         assunto: 'Lembrete de equipamento',
-        corpo: montarCorpoEmailEquipamento(equipamento, cliente)
+        corpo: montarCorpoEmailEquipamento(equipamento, cliente),
+        remetente: process.env.REMINDER_MAIL_SENDER?.trim() || undefined
       });
 
       const { error: erroAtualizacao } = await supabase
@@ -571,7 +573,8 @@ export async function GET(request: NextRequest) {
       await enviarEmailMicrosoft365({
         destinatarios: [destinatario],
         assunto: 'Lembrete de cliente',
-        corpo: montarCorpoEmailObservacao(lembrete, cliente)
+        corpo: montarCorpoEmailObservacao(lembrete, cliente),
+        remetente: process.env.REMINDER_MAIL_SENDER?.trim() || undefined
       });
 
       const { error: erroAtualizacao } = await supabase
