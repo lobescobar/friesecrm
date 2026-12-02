@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { enviarEmailMicrosoft365 } from '../../../../lib/microsoftGraph';
+import { verificarDiaUtilComercial } from '../../../../lib/calendarioComercial';
 import {
   buscarResumoOrcamentosAbertos,
   montarEmailResumoOrcamentosAbertos,
@@ -9,8 +10,6 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const FUSO_HORARIO = 'America/Sao_Paulo';
 
 function criarSupabaseServico() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -50,15 +49,6 @@ function validarCron(request: NextRequest) {
 
 function validarEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-function dataAtualSaoPaulo() {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: FUSO_HORARIO,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(new Date());
 }
 
 function assunto(dataReferencia: string, teste: boolean) {
@@ -161,8 +151,20 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const situacaoDia = verificarDiaUtilComercial();
+
+  if (!situacaoDia.diaUtil) {
+    return NextResponse.json({
+      ok: true,
+      ignorado: true,
+      motivo: situacaoDia.motivo,
+      descricao: situacaoDia.descricao,
+      dataReferencia: situacaoDia.data
+    });
+  }
+
   const supabase = criarSupabaseServico();
-  const dataReferencia = dataAtualSaoPaulo();
+  const dataReferencia = situacaoDia.data;
 
   try {
     const resumo = await buscarResumoOrcamentosAbertos(supabase);

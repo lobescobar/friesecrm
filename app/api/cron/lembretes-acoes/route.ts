@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { enviarEmailMicrosoft365 } from '../../../../lib/microsoftGraph';
+import { verificarDiaUtilComercial } from '../../../../lib/calendarioComercial';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -241,6 +242,19 @@ export async function GET(request: NextRequest) {
 
   if (erroAutorizacao) {
     return erroAutorizacao;
+  }
+
+  const situacaoDia = verificarDiaUtilComercial();
+
+  if (!situacaoDia.diaUtil) {
+    return NextResponse.json({
+      ok: true,
+      ignorado: true,
+      motivo: situacaoDia.motivo,
+      descricao: situacaoDia.descricao,
+      dataReferencia: situacaoDia.data,
+      processados: 0
+    });
   }
 
   const supabase = criarSupabaseServico();
