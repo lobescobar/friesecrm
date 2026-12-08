@@ -49,6 +49,7 @@ export type FunilMetaVendedor = {
 
 export type FunilOrcamentoFechadoVendedor = {
   chave: string;
+  clienteId: string | null;
   numeroOrcamento: string;
   cliente: string;
   segmento: string;
@@ -925,11 +926,13 @@ function calcularResumoMetas(
 
         if (orcamentoExistente) {
           orcamentoExistente.valor += valor;
+          orcamentoExistente.clienteId ||= linha.cliente_id;
           return;
         }
 
         orcamentosPorChave.set(chave, {
           chave,
+          clienteId: linha.cliente_id,
           numeroOrcamento: obterNumeroPrincipal(linha) || '-',
           cliente: cliente?.nome || 'Cliente não identificado',
           segmento: normalizarTexto(linha.ramo) || '-',

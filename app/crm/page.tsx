@@ -202,25 +202,43 @@ function CRMContent() {
     });
   };
 
-  const abrirHistoricoPorOrcamentoAberto = (orcamento: OrcamentoAbertoResumo) => {
-    if (!orcamento.cliente_id) {
-      return;
-    }
+  const abrirClienteDoFunil = (clienteId: string) => {
+    const cliente = clientes.find((item) => item.id === clienteId);
 
-    const cliente = clientes.find((item) => item.id === orcamento.cliente_id);
+    if (cliente) {
+      selecionarCliente(cliente);
+    }
+  };
+
+  const abrirHistoricoPorCliente = (
+    clienteId: string,
+    numeroOrcamento: string
+  ) => {
+    const cliente = clientes.find((item) => item.id === clienteId);
 
     if (!cliente) {
       return;
     }
 
     setHistoricoInicialAberto(true);
-    setOrcamentoHistoricoFoco(orcamento.numero_orcamento);
+    setOrcamentoHistoricoFoco(numeroOrcamento);
     setClienteSelecionado(cliente);
     atualizarParametrosNavegacao({
       cliente: cliente.id,
       aba: 'historico',
-      orcamento: orcamento.numero_orcamento
+      orcamento: numeroOrcamento
     });
+  };
+
+  const abrirHistoricoPorOrcamentoAberto = (orcamento: OrcamentoAbertoResumo) => {
+    if (!orcamento.cliente_id) {
+      return;
+    }
+
+    abrirHistoricoPorCliente(
+      orcamento.cliente_id,
+      orcamento.numero_orcamento
+    );
   };
 
   const alterarSecaoCliente = (secao: ClienteModalSecao) => {
@@ -398,6 +416,8 @@ function CRMContent() {
                 <FunilOrcamentos
                   isAdmin={isAdmin}
                   refreshKey={versaoOrcamentosAbertos}
+                  onSelecionarCliente={abrirClienteDoFunil}
+                  onSelecionarOrcamento={abrirHistoricoPorCliente}
                 />
 
                 <AlertaOrcamentosAbertos

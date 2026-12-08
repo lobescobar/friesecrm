@@ -14,6 +14,11 @@ import {
 type FunilOrcamentosProps = {
   isAdmin: boolean;
   refreshKey?: number;
+  onSelecionarCliente: (clienteId: string) => void;
+  onSelecionarOrcamento: (
+    clienteId: string,
+    numeroOrcamento: string
+  ) => void;
 };
 
 type OpcaoFiltroMultiplo = {
@@ -472,10 +477,17 @@ function LinhaMetaVendedor({
 
 function DetalheOrcamentosVendedor({
   vendedor,
-  onFechar
+  onFechar,
+  onSelecionarCliente,
+  onSelecionarOrcamento
 }: {
   vendedor: FunilMetaVendedor;
   onFechar: () => void;
+  onSelecionarCliente: (clienteId: string) => void;
+  onSelecionarOrcamento: (
+    clienteId: string,
+    numeroOrcamento: string
+  ) => void;
 }) {
   return (
     <div className="border-y border-slate-200 bg-slate-50">
@@ -530,28 +542,59 @@ function DetalheOrcamentosVendedor({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {vendedor.orcamentosFechados.map((orcamento) => (
-                <tr key={orcamento.chave} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-bold text-slate-900">
-                    {orcamento.numeroOrcamento}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">
-                    {orcamento.cliente}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">
-                    {orcamento.segmento}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">
-                    {orcamento.estado}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">
-                    {formatarData(orcamento.dataFechamento)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-bold text-slate-900">
-                    {formatarMoeda(orcamento.valor)}
-                  </td>
-                </tr>
-              ))}
+              {vendedor.orcamentosFechados.map((orcamento) => {
+                const clienteId = orcamento.clienteId;
+
+                return (
+                  <tr key={orcamento.chave} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-bold text-slate-900">
+                      {clienteId && orcamento.numeroOrcamento !== '-' ? (
+                        <button
+                          type="button"
+                          className="font-bold text-slate-900 underline decoration-slate-300 underline-offset-4 hover:text-blue-700 hover:decoration-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                          title={`Abrir orçamento ${orcamento.numeroOrcamento}`}
+                          onClick={() =>
+                            onSelecionarOrcamento(
+                              clienteId,
+                              orcamento.numeroOrcamento
+                            )
+                          }
+                        >
+                          {orcamento.numeroOrcamento}
+                        </button>
+                      ) : (
+                        orcamento.numeroOrcamento
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {clienteId ? (
+                        <button
+                          type="button"
+                          className="text-left text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-blue-700 hover:decoration-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                          title={`Abrir cliente ${orcamento.cliente}`}
+                          onClick={() => onSelecionarCliente(clienteId)}
+                        >
+                          {orcamento.cliente}
+                        </button>
+                      ) : (
+                        orcamento.cliente
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {orcamento.segmento}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {orcamento.estado}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {formatarData(orcamento.dataFechamento)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold text-slate-900">
+                      {formatarMoeda(orcamento.valor)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
             <tfoot className="sticky bottom-0 border-t border-slate-200 bg-slate-50">
               <tr>
@@ -577,7 +620,18 @@ function DetalheOrcamentosVendedor({
   );
 }
 
-function MetasPorVendedor({ metas }: { metas: FunilMetasResumo }) {
+function MetasPorVendedor({
+  metas,
+  onSelecionarCliente,
+  onSelecionarOrcamento
+}: {
+  metas: FunilMetasResumo;
+  onSelecionarCliente: (clienteId: string) => void;
+  onSelecionarOrcamento: (
+    clienteId: string,
+    numeroOrcamento: string
+  ) => void;
+}) {
   const [vendedorSelecionado, setVendedorSelecionado] = useState<string | null>(
     null
   );
@@ -644,6 +698,8 @@ function MetasPorVendedor({ metas }: { metas: FunilMetasResumo }) {
                         <DetalheOrcamentosVendedor
                           vendedor={item}
                           onFechar={() => setVendedorSelecionado(null)}
+                          onSelecionarCliente={onSelecionarCliente}
+                          onSelecionarOrcamento={onSelecionarOrcamento}
                         />
                       </td>
                     </tr>
@@ -660,7 +716,9 @@ function MetasPorVendedor({ metas }: { metas: FunilMetasResumo }) {
 
 export default function FunilOrcamentos({
   isAdmin,
-  refreshKey = 0
+  refreshKey = 0,
+  onSelecionarCliente,
+  onSelecionarOrcamento
 }: FunilOrcamentosProps) {
   const {
     resumo,
@@ -809,7 +867,11 @@ export default function FunilOrcamentos({
         </div>
       </div>
 
-      <MetasPorVendedor metas={resumo.metas} />
+      <MetasPorVendedor
+        metas={resumo.metas}
+        onSelecionarCliente={onSelecionarCliente}
+        onSelecionarOrcamento={onSelecionarOrcamento}
+      />
 
       {resumo.totalOrcamentos === 0 && !error ? (
         <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">
