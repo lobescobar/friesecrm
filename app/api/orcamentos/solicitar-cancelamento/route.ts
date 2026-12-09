@@ -335,7 +335,8 @@ export async function POST(request: NextRequest) {
       const resultadoEnvio = await enviarEmailMicrosoft365({
         destinatarios,
         assunto,
-        corpo: corpoEmail
+        corpo: corpoEmail,
+        remetente: process.env.REMINDER_MAIL_SENDER?.trim() || undefined
       });
 
       const { error: erroAtualizacao } = await supabase
