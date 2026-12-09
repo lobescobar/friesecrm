@@ -49,7 +49,7 @@ function CRMContent() {
     resetarNavegacao
   } = useNavegacaoCRM();
 
-  const [areaAtiva, setAreaAtiva] = useState<AreaCRM>('orcamentos');
+  const [areaAtiva, setAreaAtiva] = useState<AreaCRM>('funil');
 
   const clienteParametro = navegacaoCRM.cliente;
   const secaoParametro = navegacaoCRM.aba;
@@ -351,7 +351,7 @@ function CRMContent() {
               areaAtiva={
                 !isAdmin &&
                 (areaAtiva === 'administracao' || areaAtiva === 'auditoria')
-                  ? 'orcamentos'
+                  ? 'funil'
                   : areaAtiva
               }
               isAdmin={isAdmin}
@@ -409,22 +409,45 @@ function CRMContent() {
               </section>
             ) : null}
 
-            {(areaAtiva === 'orcamentos' ||
+            {(areaAtiva === 'funil' ||
               (!isAdmin &&
                 (areaAtiva === 'administracao' || areaAtiva === 'auditoria'))) ? (
-              <section className="crm-card space-y-4 overflow-hidden rounded-3xl p-2">
+              <section className="crm-card overflow-hidden rounded-3xl p-2">
                 <FunilOrcamentos
                   isAdmin={isAdmin}
                   refreshKey={versaoOrcamentosAbertos}
                   onSelecionarCliente={abrirClienteDoFunil}
                   onSelecionarOrcamento={abrirHistoricoPorCliente}
                 />
+              </section>
+            ) : null}
 
+            {areaAtiva === 'orcamentos' ? (
+              <section className="crm-card overflow-hidden rounded-3xl p-2">
                 <AlertaOrcamentosAbertos
                   refreshKey={versaoOrcamentosAbertos}
                   mostrarVazio
                   onSelecionarOrcamento={abrirHistoricoPorOrcamentoAberto}
                 />
+              </section>
+            ) : null}
+
+            {areaAtiva === 'assistencia' ? (
+              <section className="crm-card rounded-3xl p-6">
+                <div className="border-b border-slate-200 pb-4">
+                  <h2 className="text-xl font-extrabold text-slate-950">
+                    Assistência técnica
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Equipamentos e atendimentos técnicos dos clientes.
+                  </p>
+                </div>
+                <div
+                  className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center text-sm font-medium text-slate-500"
+                  role="status"
+                >
+                  Nenhum atendimento técnico selecionado.
+                </div>
               </section>
             ) : null}
 

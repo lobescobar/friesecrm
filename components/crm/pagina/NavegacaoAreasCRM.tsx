@@ -4,6 +4,11 @@ import type { AreaCRM, AreaNavegacaoCRM } from '../../../types/crmNavegacao';
 
 const areasCRM: AreaNavegacaoCRM[] = [
   {
+    id: 'funil',
+    titulo: 'Funil comercial',
+    descricao: 'Metas e realizado'
+  },
+  {
     id: 'orcamentos',
     titulo: 'Orçamentos',
     descricao: 'Abertos'
@@ -17,6 +22,11 @@ const areasCRM: AreaNavegacaoCRM[] = [
     id: 'mapa',
     titulo: 'Mapa',
     descricao: 'Localização'
+  },
+  {
+    id: 'assistencia',
+    titulo: 'Ass. Técnica',
+    descricao: 'Equipamentos'
   },
   {
     id: 'administracao',
@@ -48,9 +58,9 @@ export default function NavegacaoAreasCRM({
   return (
     <nav
       aria-label="Áreas do CRM"
-      className="crm-card mb-4 rounded-3xl p-2 lg:flex lg:h-[74px] lg:items-center"
+      className="crm-card mb-4 rounded-3xl p-2 xl:flex xl:h-[74px] xl:items-center"
     >
-      <div className="grid w-full gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid w-full gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         {areasVisiveis.map((area) => {
           const ativa = areaAtiva === area.id;
 

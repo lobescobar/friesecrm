@@ -13,9 +13,11 @@ export type AtualizacaoParametros = {
 };
 
 export type AreaCRM =
+  | 'funil'
   | 'orcamentos'
   | 'clientes'
   | 'mapa'
+  | 'assistencia'
   | 'administracao'
   | 'auditoria';
 
