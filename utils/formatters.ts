@@ -10,6 +10,19 @@ export function normalizarTexto(valor?: string | null) {
     .trim();
 }
 
+export function formatarListaAlfabetica(
+  valores?: readonly string[] | null,
+  fallback = ''
+) {
+  if (!valores?.length) return fallback;
+
+  return [...valores]
+    .sort((primeiro, segundo) =>
+      primeiro.localeCompare(segundo, 'pt-BR', { sensitivity: 'base' })
+    )
+    .join(', ');
+}
+
 export function formatarCnpj(valor?: string | null) {
   const numeros = somenteNumeros(valor);
   if (numeros.length !== 14) return valor || '-';

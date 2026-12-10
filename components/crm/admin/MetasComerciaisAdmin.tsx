@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import type { MetaComercial, Profile } from '../../../types';
+import { formatarListaAlfabetica } from '../../../utils/formatters';
 import Button from '../../ui/Button';
 
 type MetaFormulario = Record<string, string>;
@@ -320,9 +321,10 @@ export default function MetasComerciaisAdmin({
                       {vendedor.email}
                     </td>
                     <td className="px-6 py-4 text-xs text-slate-500">
-                      {vendedor.estados_permitidos?.length
-                        ? vendedor.estados_permitidos.join(', ')
-                        : 'Todos'}
+                      {formatarListaAlfabetica(
+                        vendedor.estados_permitidos,
+                        'Todos'
+                      )}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <input

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { Profile } from '../../../types';
 import { ESTADOS_BRASIL, SEGMENTOS_CLIENTES } from '../../../utils/constants';
+import { formatarListaAlfabetica } from '../../../utils/formatters';
 import { valorLista } from '../../../utils/validators';
 import Button from '../../ui/Button';
 import Modal from '../../ui/Modal';
@@ -512,11 +513,17 @@ export default function GestaoUsuarios({
                       <div>
                         <p>
                           <strong>Seg:</strong>{' '}
-                          {usuario.segmentos_permitidos?.join(', ') || 'Todos'}
+                          {formatarListaAlfabetica(
+                            usuario.segmentos_permitidos,
+                            'Todos'
+                          )}
                         </p>
                         <p>
                           <strong>UF:</strong>{' '}
-                          {usuario.estados_permitidos?.join(', ') || 'Todos'}
+                          {formatarListaAlfabetica(
+                            usuario.estados_permitidos,
+                            'Todos'
+                          )}
                         </p>
                       </div>
                     )}
