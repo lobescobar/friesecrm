@@ -385,16 +385,33 @@ function FunilStatusCard({ item }: { item: FunilOrcamentoResumoStatus }) {
   );
 }
 
-function FunilBarra({ item }: { item: FunilOrcamentoResumoStatus }) {
+function FunilBarra({
+  item,
+  metaGlobal,
+  baseCancelados
+}: {
+  item: FunilOrcamentoResumoStatus;
+  metaGlobal: number;
+  baseCancelados: number;
+}) {
   const visual = STATUS_VISUAL[item.status];
-  const largura = Math.max(item.percentual, item.quantidadeOrcamentos > 0 ? 6 : 0);
+  const cancelados = item.status === 'C';
+  const basePercentual = cancelados ? baseCancelados : metaGlobal;
+  const percentual =
+    basePercentual > 0
+      ? Math.round((item.valorTotal / basePercentual) * 100)
+      : 0;
+  const largura = Math.min(Math.max(percentual, 0), 100);
+  const descricaoPercentual = cancelados
+    ? 'dos orçados + fechados'
+    : 'da meta';
 
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-3 text-xs font-bold text-slate-700">
         <span>{item.titulo}</span>
         <span>
-          {formatarMoeda(item.valorTotal)} · {formatarNumero(item.quantidadeOrcamentos)} orçamento(s) · {item.percentual}%{item.status === 'P' ? ' da meta' : ''}
+          {formatarMoeda(item.valorTotal)} · {formatarNumero(item.quantidadeOrcamentos)} orçamento(s) · {percentual}% {descricaoPercentual}
         </span>
       </div>
       <div className="h-3 overflow-hidden rounded-full bg-slate-100">
@@ -758,6 +775,9 @@ export default function FunilOrcamentos({
   const indicadoresVisiveis = resumo.status.filter(
     (item) => item.status !== 'B'
   );
+  const baseCancelados = resumo.status
+    .filter((item) => item.status === 'A' || item.status === 'B')
+    .reduce((total, item) => total + item.valorTotal, 0);
 
   if (loading && resumo.totalOrcamentos === 0) {
     return (
@@ -852,21 +872,10 @@ export default function FunilOrcamentos({
 
       <MetasResumo metas={resumo.metas} />
 
-      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+      <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {indicadoresVisiveis.map((item) => (
           <FunilStatusCard key={item.status} item={item} />
         ))}
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-[1fr_260px]">
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-          <div className="space-y-3">
-            {resumo.status.map((item) => (
-              <FunilBarra key={item.status} item={item} />
-            ))}
-          </div>
-        </div>
-
         <div className="h-[58px] rounded-2xl border border-slate-200 bg-white px-4 py-2">
           <div className="flex h-full items-center justify-between gap-3">
             <div className="min-w-0">
@@ -881,6 +890,19 @@ export default function FunilOrcamentos({
               {formatarMoeda(resumo.valorTotal)}
             </p>
           </div>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <div className="space-y-3">
+          {resumo.status.map((item) => (
+            <FunilBarra
+              key={item.status}
+              item={item}
+              metaGlobal={resumo.metas.metaGlobal}
+              baseCancelados={baseCancelados}
+            />
+          ))}
         </div>
       </div>
 
