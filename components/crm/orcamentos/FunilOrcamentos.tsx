@@ -755,6 +755,9 @@ export default function FunilOrcamentos({
       valor: mes,
       rotulo: FILTROS_FUNIL_ORCAMENTOS.MESES_NOMES[mes] || mes
     }));
+  const indicadoresVisiveis = resumo.status.filter(
+    (item) => item.status !== 'B'
+  );
 
   if (loading && resumo.totalOrcamentos === 0) {
     return (
@@ -849,8 +852,8 @@ export default function FunilOrcamentos({
 
       <MetasResumo metas={resumo.metas} />
 
-      <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {resumo.status.map((item) => (
+      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+        {indicadoresVisiveis.map((item) => (
           <FunilStatusCard key={item.status} item={item} />
         ))}
       </div>
