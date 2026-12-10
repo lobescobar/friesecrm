@@ -12,9 +12,10 @@ import {
 import type { Cliente, MetaComercial, Profile } from '../types';
 
 export type StatusFunilOrcamento = 'A' | 'B' | 'C';
+export type IndicadorFunilOrcamento = StatusFunilOrcamento | 'P';
 
 export type FunilOrcamentoResumoStatus = {
-  status: StatusFunilOrcamento;
+  status: IndicadorFunilOrcamento;
   titulo: string;
   descricao: string;
   quantidadeOrcamentos: number;
@@ -42,6 +43,7 @@ export type FunilMetaVendedor = {
   estados: string[];
   meta: number;
   realizado: number;
+  previsto: number;
   percentual: number;
   saldo: number;
   orcamentosFechados: FunilOrcamentoFechadoVendedor[];
@@ -97,6 +99,12 @@ type LinhaClienteFunil = Pick<
   'id' | 'empresa' | 'razao_social' | 'nome_fantasia' | 'estado'
 >;
 
+type LinhaPrevisaoFechamento = {
+  codigo_cliente_loja: string;
+  numero_orcamento: string;
+  previsao_fechamento: string;
+};
+
 type ClienteFunil = {
   nome: string;
   estado: string;
@@ -121,7 +129,7 @@ const FILTRO_TODOS_PERIODOS = 'todos';
 const FILTRO_TODOS_MESES = 'todos';
 
 const STATUS_CONFIG: Record<
-  StatusFunilOrcamento,
+  IndicadorFunilOrcamento,
   Pick<FunilOrcamentoResumoStatus, 'titulo' | 'descricao'>
 > = {
   A: {
@@ -132,6 +140,10 @@ const STATUS_CONFIG: Record<
     titulo: 'Fechados',
     descricao: 'Status B, filtrado pela data de fechamento'
   },
+  P: {
+    titulo: 'Previstos',
+    descricao: 'Orçamentos abertos filtrados pela previsão de fechamento'
+  },
   C: {
     titulo: 'Cancelados',
     descricao: 'Status C, filtrado pela data de cancelamento'
@@ -139,6 +151,7 @@ const STATUS_CONFIG: Record<
 };
 
 const STATUS_ORDEM: StatusFunilOrcamento[] = ['A', 'B', 'C'];
+const INDICADORES_ORDEM: IndicadorFunilOrcamento[] = ['A', 'B', 'P', 'C'];
 
 type CampoDataFunil =
   | 'data_emissao'
@@ -182,7 +195,7 @@ const resumoVazio: FunilOrcamentosResumo = {
   ticketMedio: 0,
   periodoDescricao: '',
   metas: metasVazias,
-  status: STATUS_ORDEM.map((status) => ({
+  status: INDICADORES_ORDEM.map((status) => ({
     status,
     titulo: STATUS_CONFIG[status].titulo,
     descricao: STATUS_CONFIG[status].descricao,
@@ -242,7 +255,7 @@ function montarChaveCache(
   ).join(',');
   const origem = montarSufixoCacheOrigemImportacao(origemImportacao);
 
-  return `funil-orcamentos:v26-segmento-e-estado-${origem}:${alcance}:area-${area}:periodos-${periodos}:meses-${meses}`;
+  return `funil-orcamentos:v27-previsoes-${origem}:${alcance}:area-${area}:periodos-${periodos}:meses-${meses}`;
 }
 
 function montarChaveCacheOpcoes(
@@ -643,6 +656,70 @@ async function buscarLinhasPorStatus(
   );
 }
 
+async function buscarLinhasPrevistas(
+  filtros: FiltrosFunilOrcamentos,
+  origemImportacao: string | null
+) {
+  const intervalo = montarIntervaloData(filtros);
+  let query = supabase
+    .from('orcamentos_previsoes_fechamento')
+    .select('codigo_cliente_loja,numero_orcamento,previsao_fechamento')
+    .limit(5000);
+
+  if (intervalo) {
+    query = query
+      .gte('previsao_fechamento', intervalo.inicio)
+      .lt('previsao_fechamento', intervalo.fim);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw error;
+  }
+
+  const chavesPrevistas = new Set(
+    ((data || []) as LinhaPrevisaoFechamento[])
+      .filter((previsao) =>
+        linhaDentroFiltrosData(previsao.previsao_fechamento, filtros)
+      )
+      .map(
+        (previsao) =>
+          `${normalizarTexto(previsao.codigo_cliente_loja)}|${normalizarTexto(
+            previsao.numero_orcamento
+          )}`
+      )
+      .filter((chave) => chave !== '|')
+  );
+
+  if (chavesPrevistas.size === 0) {
+    return [];
+  }
+
+  const linhasAbertas = await buscarTodasAsPaginas<LinhaFunilBase>(() => {
+    let consulta = supabase
+      .from('orcamentos_historico')
+      .select(
+        'id, cliente_id, codigo_cliente_loja, numero_orcamento, numero_it_completo, status, ramo, valor_total, data_emissao'
+      )
+      .eq('status', 'A');
+
+    if (filtros.area !== FILTRO_TODAS_AREAS) {
+      consulta = consulta.eq('ramo', filtros.area);
+    }
+
+    if (origemImportacao) {
+      consulta = consulta.eq('origem_importacao', origemImportacao);
+    }
+
+    return consulta;
+  });
+
+  return linhasAbertas.filter((linha) =>
+    chavesPrevistas.has(obterChaveOrcamento(linha))
+  );
+}
+
 async function buscarLinhasTotalOrcado(
   filtros: FiltrosFunilOrcamentos,
   origemImportacao: string | null
@@ -837,6 +914,20 @@ function calcularResumoStatus(
   };
 }
 
+function calcularResumoPrevistos(
+  linhas: LinhaFunilBase[]
+): FunilOrcamentoResumoStatus {
+  const resumoAbertosPrevistos = calcularResumoStatus('A', linhas);
+
+  return {
+    ...resumoAbertosPrevistos,
+    status: 'P',
+    titulo: STATUS_CONFIG.P.titulo,
+    descricao: STATUS_CONFIG.P.descricao,
+    percentual: 0
+  };
+}
+
 
 function calcularTotalAnalisadoPorEmissao(linhas: LinhaFunilBase[]) {
   const orcamentosUnicos = new Set<string>();
@@ -877,6 +968,7 @@ function calcularResumoMetas(
   metas: MetaComercial[],
   vendedores: Profile[],
   linhasFechadas: LinhaFunilBase[],
+  linhasPrevistas: LinhaFunilBase[],
   clientesPorId: Map<string, ClienteFunil>,
   realizadoGlobal: number,
   quantidadeMeses: number
@@ -902,6 +994,7 @@ function calcularResumoMetas(
     const meta =
       (metaMensalPorEmail.get(vendedorEmail) || 0) * quantidadeMeses;
     let realizado = 0;
+    let previsto = 0;
     const orcamentosPorChave = new Map<
       string,
       FunilOrcamentoFechadoVendedor
@@ -951,12 +1044,28 @@ function calcularResumoMetas(
         })
     );
 
+    linhasPrevistas.forEach((linha) => {
+      const cliente = linha.cliente_id
+        ? clientesPorId.get(linha.cliente_id)
+        : undefined;
+      const segmentoOrcamento = normalizarSegmento(linha.ramo);
+      const estadoCliente = cliente?.estado || '';
+      const atendeSegmento =
+        todosSegmentos || segmentos.includes(segmentoOrcamento);
+      const atendeEstado = todosEstados || estados.includes(estadoCliente);
+
+      if (atendeSegmento && atendeEstado) {
+        previsto += normalizarValorMonetario(linha.valor_total);
+      }
+    });
+
     return {
       vendedorEmail: vendedor.email,
       segmentos: vendedor.segmentos_permitidos || [],
       estados,
       meta,
       realizado,
+      previsto,
       percentual: calcularPercentualMeta(realizado, meta),
       saldo: realizado - meta,
       orcamentosFechados
@@ -1139,6 +1248,7 @@ export function useFunilOrcamentos(isAdmin: boolean, refreshKey = 0) {
         opcoes,
         abertos,
         fechados,
+        previstos,
         cancelados,
         totalAnalisado,
         metas,
@@ -1148,6 +1258,7 @@ export function useFunilOrcamentos(isAdmin: boolean, refreshKey = 0) {
           promessaOpcoes,
           buscarLinhasPorStatus('A', filtros, origemConsulta),
           buscarLinhasPorStatus('B', filtros, origemConsulta),
+          buscarLinhasPrevistas(filtros, origemConsulta),
           buscarLinhasPorStatus('C', filtros, origemConsulta),
           buscarLinhasTotalOrcado(filtros, origemConsulta),
           buscarMetasComerciais(),
@@ -1155,7 +1266,7 @@ export function useFunilOrcamentos(isAdmin: boolean, refreshKey = 0) {
         ]);
 
       const clientesPorId = await buscarClientesFunil(
-        fechados
+        [...fechados, ...previstos]
           .map((linha) => linha.cliente_id)
           .filter((clienteId): clienteId is string => Boolean(clienteId))
       );
@@ -1180,16 +1291,26 @@ export function useFunilOrcamentos(isAdmin: boolean, refreshKey = 0) {
         vendedores,
         filtros.area
       );
+      const resumoPrevistos = calcularResumoPrevistos(previstos);
+      const resumoMetas = calcularResumoMetas(
+        metasVigentes,
+        vendedoresDaArea,
+        fechados,
+        previstos,
+        clientesPorId,
+        realizadoGlobal,
+        calcularQuantidadeMesesSelecionados(filtros, opcoes)
+      );
+      resumoPrevistos.percentual = calcularPercentualMeta(
+        resumoPrevistos.valorTotal,
+        resumoMetas.metaGlobal
+      );
       const resumo: FunilOrcamentosResumo = {
         ...resumoBase,
-        metas: calcularResumoMetas(
-          metasVigentes,
-          vendedoresDaArea,
-          fechados,
-          clientesPorId,
-          realizadoGlobal,
-          calcularQuantidadeMesesSelecionados(filtros, opcoes)
-        )
+        status: resumoBase.status.flatMap((item) =>
+          item.status === 'B' ? [item, resumoPrevistos] : [item]
+        ),
+        metas: resumoMetas
       };
 
       const cacheAtualizado = { resumo, opcoes };

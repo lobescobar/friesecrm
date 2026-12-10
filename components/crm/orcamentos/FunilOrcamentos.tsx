@@ -47,6 +47,12 @@ const STATUS_VISUAL: Record<
     fundo: 'bg-green-50',
     borda: 'border-green-200'
   },
+  P: {
+    barra: 'bg-amber-500',
+    texto: 'text-amber-800',
+    fundo: 'bg-amber-50',
+    borda: 'border-amber-200'
+  },
   C: {
     barra: 'bg-red-700',
     texto: 'text-red-800',
@@ -346,13 +352,15 @@ function MetasResumo({ metas }: { metas: FunilMetasResumo }) {
 
 function FunilStatusCard({ item }: { item: FunilOrcamentoResumoStatus }) {
   const visual = STATUS_VISUAL[item.status];
+  const descricaoPercentual =
+    item.status === 'P' ? 'da meta global' : 'do volume financeiro';
 
   return (
     <article
       className={`h-[58px] rounded-2xl border ${visual.borda} ${visual.fundo} px-4 py-2`}
       aria-label={`${item.titulo}: ${formatarMoeda(
         item.valorTotal
-      )}, ${formatarNumero(item.quantidadeOrcamentos)} orçamento(s), ${item.percentual}% do volume financeiro`}
+      )}, ${formatarNumero(item.quantidadeOrcamentos)} orçamento(s), ${item.percentual}% ${descricaoPercentual}`}
     >
       <div className="flex h-full items-center justify-between gap-3">
         <div className="min-w-0">
@@ -369,7 +377,7 @@ function FunilStatusCard({ item }: { item: FunilOrcamentoResumoStatus }) {
             {formatarMoeda(item.valorTotal)}
           </p>
           <p className="mt-1 text-[11px] font-bold text-slate-500">
-            {item.percentual}%
+            {item.percentual}%{item.status === 'P' ? ' da meta' : ''}
           </p>
         </div>
       </div>
@@ -386,7 +394,7 @@ function FunilBarra({ item }: { item: FunilOrcamentoResumoStatus }) {
       <div className="flex items-center justify-between gap-3 text-xs font-bold text-slate-700">
         <span>{item.titulo}</span>
         <span>
-          {formatarMoeda(item.valorTotal)} · {formatarNumero(item.quantidadeOrcamentos)} orçamento(s) · {item.percentual}%
+          {formatarMoeda(item.valorTotal)} · {formatarNumero(item.quantidadeOrcamentos)} orçamento(s) · {item.percentual}%{item.status === 'P' ? ' da meta' : ''}
         </span>
       </div>
       <div className="h-3 overflow-hidden rounded-full bg-slate-100">
@@ -451,6 +459,9 @@ function LinhaMetaVendedor({
       </td>
       <td className="px-4 py-3 text-right font-semibold text-slate-700">
         {formatarMoeda(item.realizado)}
+      </td>
+      <td className="px-4 py-3 text-right font-semibold text-amber-700">
+        {formatarMoeda(item.previsto)}
       </td>
       <td className="px-4 py-3">
         <div className="flex items-center justify-end gap-2">
@@ -652,9 +663,9 @@ function MetasPorVendedor({
         </h3>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[900px] text-sm">
           <caption className="sr-only">
-            Relação de metas, realizado e atingimento por vendedor.
+            Relação de metas, realizado, previsto e atingimento por vendedor.
           </caption>
           <thead className="border-b border-slate-200 bg-white text-xs text-slate-500">
             <tr>
@@ -666,6 +677,9 @@ function MetasPorVendedor({
               </th>
               <th scope="col" className="px-4 py-2 text-right font-bold">
                 Realizado
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-bold">
+                Previsto
               </th>
               <th scope="col" className="px-4 py-2 text-right font-bold">
                 Ating.
@@ -694,7 +708,7 @@ function MetasPorVendedor({
                   />
                   {selecionado ? (
                     <tr>
-                      <td colSpan={5} className="p-0">
+                      <td colSpan={6} className="p-0">
                         <DetalheOrcamentosVendedor
                           vendedor={item}
                           onFechar={() => setVendedorSelecionado(null)}
@@ -835,7 +849,7 @@ export default function FunilOrcamentos({
 
       <MetasResumo metas={resumo.metas} />
 
-      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+      <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {resumo.status.map((item) => (
           <FunilStatusCard key={item.status} item={item} />
         ))}
