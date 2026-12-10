@@ -51,6 +51,7 @@ type LinhaOrcamentoHistorico = {
   numero_it_completo: string | null;
   data_emissao: string | null;
   status: StatusOrcamento;
+  ramo?: string | null;
   clientes?: ClienteRelacionado | ClienteRelacionado[] | null;
 };
 
@@ -80,7 +81,7 @@ const TAMANHO_PAGINA_SUPABASE = 1000;
 //    B = Fechado
 //    C = Cancelado
 const CHAVE_CACHE_ORCAMENTOS_ABERTOS =
-  'orcamentos-abertos:v9-vendedor-estado';
+  'orcamentos-abertos:v10-segmento-ramo';
 
 function montarChaveCacheOrcamentosAbertos(origemImportacao: string | null) {
   return `${CHAVE_CACHE_ORCAMENTOS_ABERTOS}:${montarSufixoCacheOrigemImportacao(
@@ -133,6 +134,16 @@ function normalizarChave(valor?: string | null) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+}
+
+function normalizarSegmentoAlcada(valor?: string | null) {
+  const segmento = normalizarChave(valor);
+
+  return segmento === 'corrugados' ? 'corrugado' : segmento;
+}
+
+function obterSegmentoOrcamento(linha: LinhaOrcamentoHistorico) {
+  return obterCampoCliente(linha, 'segmento') || normalizarTexto(linha.ramo);
 }
 
 function obterNumeroPrincipal(linha: LinhaOrcamentoHistorico) {
@@ -216,7 +227,7 @@ function agruparEFiltrarOrcamentosAbertos(
         codigo_cliente_loja: codigoClienteLoja,
         nome_cliente: obterNomeCliente(linha),
         estado: obterCampoCliente(linha, 'estado').toUpperCase(),
-        segmento: obterCampoCliente(linha, 'segmento'),
+        segmento: obterSegmentoOrcamento(linha),
         vendedores_email: [],
         numero_orcamento: numeroOrcamento,
         data_emissao: dataEmissao,
@@ -231,7 +242,7 @@ function agruparEFiltrarOrcamentosAbertos(
       estado:
         existente.estado || obterCampoCliente(linha, 'estado').toUpperCase(),
       segmento:
-        existente.segmento || obterCampoCliente(linha, 'segmento'),
+        existente.segmento || obterSegmentoOrcamento(linha),
       data_emissao:
         dataEmissao > existente.data_emissao
           ? dataEmissao
@@ -278,7 +289,7 @@ async function buscarTodasLinhasOrcamentosHistorico(
     let query = supabase
       .from('orcamentos_historico')
       .select(
-        'id, cliente_id, codigo_cliente, codigo_cliente_loja, numero_orcamento, numero_it_completo, data_emissao, status, clientes(id, empresa, razao_social, nome_fantasia, estado, segmento)'
+        'id, cliente_id, codigo_cliente, codigo_cliente_loja, numero_orcamento, numero_it_completo, data_emissao, status, ramo, clientes(id, empresa, razao_social, nome_fantasia, estado, segmento)'
       )
       .in('status', ['A', 'B', 'C'])
       .gte('data_emissao', dataLimite);
@@ -329,9 +340,11 @@ function vendedorAtendeOrcamento(
   orcamento: OrcamentoAbertoResumo
 ) {
   const estado = normalizarChave(orcamento.estado);
-  const segmento = normalizarChave(orcamento.segmento);
+  const segmento = normalizarSegmentoAlcada(orcamento.segmento);
   const estados = (vendedor.estados_permitidos || []).map(normalizarChave);
-  const segmentos = (vendedor.segmentos_permitidos || []).map(normalizarChave);
+  const segmentos = (vendedor.segmentos_permitidos || []).map(
+    normalizarSegmentoAlcada
+  );
 
   if (!estado) {
     return false;

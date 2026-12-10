@@ -22,6 +22,7 @@ type LinhaOrcamento = {
   numero_it_completo: string | null;
   data_emissao: string | null;
   status: StatusOrcamento;
+  ramo?: string | null;
   clientes?: ClienteRelacionado | ClienteRelacionado[] | null;
 };
 
@@ -69,6 +70,19 @@ function normalizarChave(valor?: string | null) {
     .toLowerCase();
 }
 
+function normalizarSegmentoAlcada(valor?: string | null) {
+  const segmento = normalizarChave(valor);
+
+  return segmento === 'corrugados' ? 'corrugado' : segmento;
+}
+
+function obterSegmentoOrcamento(
+  linha: LinhaOrcamento,
+  cliente: ClienteRelacionado | null
+) {
+  return normalizarTexto(cliente?.segmento) || normalizarTexto(linha.ramo);
+}
+
 function obterCliente(linha: LinhaOrcamento) {
   if (Array.isArray(linha.clientes)) {
     return linha.clientes[0] || null;
@@ -114,7 +128,7 @@ export function agruparOrcamentosAbertos(
           normalizarTexto(cliente?.nome_fantasia) ||
           'Cliente sem nome',
         estado: normalizarTexto(cliente?.estado).toUpperCase(),
-        segmento: normalizarTexto(cliente?.segmento),
+        segmento: obterSegmentoOrcamento(linha, cliente),
         dataEmissao,
         quantidadeItens: 1,
         statusFinal: linha.status
@@ -125,7 +139,7 @@ export function agruparOrcamentosAbertos(
     mapa.set(chave, {
       ...existente,
       estado: existente.estado || normalizarTexto(cliente?.estado).toUpperCase(),
-      segmento: existente.segmento || normalizarTexto(cliente?.segmento),
+      segmento: existente.segmento || obterSegmentoOrcamento(linha, cliente),
       dataEmissao:
         dataEmissao > existente.dataEmissao
           ? dataEmissao
@@ -162,9 +176,11 @@ function vendedorAtendeOrcamento(
   orcamento: OrcamentoAbertoEmail
 ) {
   const estado = normalizarChave(orcamento.estado);
-  const segmento = normalizarChave(orcamento.segmento);
+  const segmento = normalizarSegmentoAlcada(orcamento.segmento);
   const estados = (vendedor.estados_permitidos || []).map(normalizarChave);
-  const segmentos = (vendedor.segmentos_permitidos || []).map(normalizarChave);
+  const segmentos = (vendedor.segmentos_permitidos || []).map(
+    normalizarSegmentoAlcada
+  );
 
   if (!estado) {
     return false;
@@ -209,7 +225,7 @@ async function buscarLinhas(
     let query = supabase
       .from('orcamentos_historico')
       .select(
-        'cliente_id,codigo_cliente,codigo_cliente_loja,numero_orcamento,numero_it_completo,data_emissao,status,clientes(empresa,razao_social,nome_fantasia,estado,segmento)'
+        'cliente_id,codigo_cliente,codigo_cliente_loja,numero_orcamento,numero_it_completo,data_emissao,status,ramo,clientes(empresa,razao_social,nome_fantasia,estado,segmento)'
       )
       .in('status', ['A', 'B', 'C'])
       .gte('data_emissao', calcularDataLimite());
