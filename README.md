@@ -46,9 +46,17 @@ MICROSOFT_TENANT_ID=
 MICROSOFT_CLIENT_ID=
 MICROSOFT_CLIENT_SECRET=
 MICROSOFT_MAIL_SENDER=
+MICROSOFT_IMPORT_MAILBOX=comercial@friese.com.br
 ```
 
 A `SUPABASE_SERVICE_ROLE_KEY` deve ficar somente no servidor. Nunca publique essa chave em repositório público, prints, frontend, ZIP enviado a terceiros ou arquivos compartilhados.
+
+Para a atualização automática de orçamentos, o aplicativo do Microsoft 365
+também precisa da permissão de aplicativo `Mail.Read`, com consentimento de
+administrador. A rotina consulta `MICROSOFT_IMPORT_MAILBOX`, usa o e-mail mais
+recente cujo assunto seja exatamente `ORÇAMENTOS AI` e processa o anexo Excel
+(`.xlsx`, `.xls` ou SpreadsheetML `.xml`).
+O agendamento ocorre diariamente às 12:30 e 20:30 no horário de São Paulo.
 
 Arquivos que não devem ser enviados ou versionados:
 

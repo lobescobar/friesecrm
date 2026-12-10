@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { registrarAuditoriaImportacao } from './auditoria';
 import { montarOrigemImportacaoOrcamentos } from './origemImportacaoOrcamentos';
 import { supabase } from './supabase';
@@ -127,14 +128,15 @@ function calcularDataLimiteCompraCliente() {
 
 async function buscarClientesComOrcamentoRecente(
   dataLimite: string,
-  origemImportacao: string | null
+  origemImportacao: string | null,
+  clienteSupabase: SupabaseClient
 ) {
   const clientesAtivos = new Set<string>();
   const tamanhoPagina = 1000;
   let inicio = 0;
 
   while (true) {
-    let query = supabase
+    let query = clienteSupabase
       .from('orcamentos_historico')
       .select('cliente_id')
       .not('cliente_id', 'is', null)
@@ -171,14 +173,15 @@ async function buscarClientesComOrcamentoRecente(
 
 async function buscarClientesComCompraRecente(
   dataLimite: string,
-  origemImportacao: string | null
+  origemImportacao: string | null,
+  clienteSupabase: SupabaseClient
 ) {
   const clientesCompradores = new Set<string>();
   const tamanhoPagina = 1000;
   let inicio = 0;
 
   while (true) {
-    let query = supabase
+    let query = clienteSupabase
       .from('orcamentos_historico')
       .select('cliente_id')
       .eq('status', 'B')
@@ -219,10 +222,11 @@ async function buscarClientesComCompraRecente(
 
 async function atualizarStatusClientesEmLotes(
   clienteIds: string[],
-  status: 'Ativo' | 'Inativo'
+  status: 'Ativo' | 'Inativo',
+  clienteSupabase: SupabaseClient
 ) {
   for (const lote of lotes(clienteIds, 500)) {
-    const { error } = await supabase
+    const { error } = await clienteSupabase
       .from('clientes')
       .update({
         status
@@ -235,9 +239,12 @@ async function atualizarStatusClientesEmLotes(
   }
 }
 
-async function atualizarCompraRecenteClientesEmLotes(clienteIds: string[]) {
+async function atualizarCompraRecenteClientesEmLotes(
+  clienteIds: string[],
+  clienteSupabase: SupabaseClient
+) {
   for (const lote of lotes(clienteIds, 500)) {
-    const { error } = await supabase
+    const { error } = await clienteSupabase
       .from('clientes')
       .update({
         comprou_ultimos_12_meses: true
@@ -251,20 +258,23 @@ async function atualizarCompraRecenteClientesEmLotes(clienteIds: string[]) {
 }
 
 async function recalcularStatusClientesPorHistorico(
-  origemImportacao: string | null
+  origemImportacao: string | null,
+  clienteSupabase: SupabaseClient
 ) {
   const [clientesAtivos, clientesCompradores] = await Promise.all([
     buscarClientesComOrcamentoRecente(
       calcularDataLimiteStatusCliente(),
-      origemImportacao
+      origemImportacao,
+      clienteSupabase
     ),
     buscarClientesComCompraRecente(
       calcularDataLimiteCompraCliente(),
-      origemImportacao
+      origemImportacao,
+      clienteSupabase
     )
   ]);
 
-  const { error: erroInativos } = await supabase
+  const { error: erroInativos } = await clienteSupabase
     .from('clientes')
     .update({
       status: 'Inativo',
@@ -276,19 +286,29 @@ async function recalcularStatusClientesPorHistorico(
     throw erroInativos;
   }
 
-  await atualizarStatusClientesEmLotes(clientesAtivos, 'Ativo');
-  await atualizarCompraRecenteClientesEmLotes(clientesCompradores);
+  await atualizarStatusClientesEmLotes(
+    clientesAtivos,
+    'Ativo',
+    clienteSupabase
+  );
+  await atualizarCompraRecenteClientesEmLotes(
+    clientesCompradores,
+    clienteSupabase
+  );
 
   return {
     clientesAtivos: clientesAtivos.length
   };
 }
 
-async function buscarClientesPorCodigo(codigos: string[]) {
+async function buscarClientesPorCodigo(
+  codigos: string[],
+  clienteSupabase: SupabaseClient
+) {
   const mapa = new Map<string, string>();
 
   for (const lote of lotes(codigos, 500)) {
-    const { data, error } = await supabase
+    const { data, error } = await clienteSupabase
       .from('clientes')
       .select('id,codigo_cliente')
       .in('codigo_cliente', lote);
@@ -481,7 +501,8 @@ function montarRegistrosProcessados(
 }
 
 export async function processarPlanilhaOrcamentos(
-  arquivo: File
+  arquivo: File,
+  clienteSupabase: SupabaseClient = supabase
 ): Promise<ProcessamentoPlanilhaOrcamentos> {
   const buffer = await arquivo.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
@@ -507,7 +528,10 @@ export async function processarPlanilhaOrcamentos(
     new Set(linhasProcessadas.map((linha) => linha.codigo_cliente_loja))
   );
 
-  const clientesEncontrados = await buscarClientesPorCodigo(codigosClientes);
+  const clientesEncontrados = await buscarClientesPorCodigo(
+    codigosClientes,
+    clienteSupabase
+  );
   const registrosComCliente: HistoricoImportacao[] = [];
 
   linhasProcessadas.forEach((linha) => {
@@ -548,7 +572,7 @@ export async function importarHistoricoOrcamentos(params: {
   registros: HistoricoImportacao[];
   arquivoNome: string;
   resumo: ResumoOrcamentos;
-}) {
+}, clienteSupabase: SupabaseClient = supabase) {
   const dataImportacao = new Date().toISOString();
   const origemImportacao = montarOrigemImportacaoOrcamentos(
     params.arquivoNome,
@@ -579,7 +603,7 @@ export async function importarHistoricoOrcamentos(params: {
   const pacotes = lotes(registrosParaGravar, 500);
 
   for (const lote of pacotes) {
-    const { error } = await supabase
+    const { error } = await clienteSupabase
       .from('orcamentos_historico')
       .upsert(lote, {
         onConflict: 'codigo_cliente_loja,numero_it_completo'
@@ -591,7 +615,8 @@ export async function importarHistoricoOrcamentos(params: {
   }
 
   const resultadoStatus = await recalcularStatusClientesPorHistorico(
-    origemImportacao
+    origemImportacao,
+    clienteSupabase
   );
 
   const novoResultado = {
@@ -601,16 +626,19 @@ export async function importarHistoricoOrcamentos(params: {
     origemImportacao
   };
 
-  await registrarAuditoriaImportacao({
-    tabela: 'orcamentos_historico',
-    acao: 'importacao_orcamentos',
-    arquivoNome: params.arquivoNome,
-    resultado: {
-      ...novoResultado,
-      mesesStatusClienteAtivo: MESES_STATUS_CLIENTE_ATIVO,
-      resumo: params.resumo
-    }
-  });
+  await registrarAuditoriaImportacao(
+    {
+      tabela: 'orcamentos_historico',
+      acao: 'importacao_orcamentos',
+      arquivoNome: params.arquivoNome,
+      resultado: {
+        ...novoResultado,
+        mesesStatusClienteAtivo: MESES_STATUS_CLIENTE_ATIVO,
+        resumo: params.resumo
+      }
+    },
+    clienteSupabase
+  );
 
   return novoResultado;
 }
