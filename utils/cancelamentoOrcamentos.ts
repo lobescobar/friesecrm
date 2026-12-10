@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase';
 
 const EMAIL_CANCELAMENTO_PADRAO = 'vendas.ai@friese.com.br';
-const EMAIL_CANCELAMENTO_CORRUGADOS = 'vendas.cr@friese.com.br';
+const EMAIL_CANCELAMENTO_CORRUGADO = 'vendas.cr@friese.com.br';
 
 type EmailCancelamentoConsulta = {
   email: string;
@@ -17,18 +17,22 @@ export type ConteudoEmailCancelamento = {
 };
 
 export function normalizarSegmentoCancelamento(segmento?: string | null) {
-  return (segmento || '')
+  const segmentoNormalizado = (segmento || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase();
+
+  return segmentoNormalizado === 'corrugados'
+    ? 'corrugado'
+    : segmentoNormalizado;
 }
 
 export function obterEmailCancelamentoFallback(segmento?: string | null) {
   const segmentoNormalizado = normalizarSegmentoCancelamento(segmento);
 
-  if (segmentoNormalizado === 'corrugados') {
-    return EMAIL_CANCELAMENTO_CORRUGADOS;
+  if (segmentoNormalizado === 'corrugado') {
+    return EMAIL_CANCELAMENTO_CORRUGADO;
   }
 
   return EMAIL_CANCELAMENTO_PADRAO;

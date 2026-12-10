@@ -50,7 +50,9 @@ function normalizarEmail(valor: string) {
 }
 
 function normalizarSegmento(valor: string) {
-  return normalizarTexto(valor);
+  const segmento = normalizarTexto(valor);
+
+  return segmento === 'corrugados' ? 'corrugado' : segmento;
 }
 
 function emailValido(valor: string) {
@@ -80,8 +82,7 @@ export default function RegrasCancelamentoOrcamentos({
   const segmentos = useMemo(() => {
     const todosSegmentos = [
       ...SEGMENTOS_CLIENTES,
-      ...segmentosDisponiveis,
-      'Corrugados'
+      ...segmentosDisponiveis
     ]
       .map((segmento) => segmento.trim())
       .filter(Boolean);
@@ -418,7 +419,7 @@ export default function RegrasCancelamentoOrcamentos({
                   setNovoEmail({ ...novoEmail, nome: event.target.value })
                 }
                 className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
-                placeholder="Ex.: Vendas Corrugados"
+                placeholder="Ex.: Vendas Corrugado"
               />
             </label>
 

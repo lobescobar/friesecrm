@@ -19,7 +19,7 @@ export const STATUS_OPTIONS = Object.keys(STATUS_COLORS) as StatusType[];
 
 export const SEGMENTOS_CLIENTES = [
   'Agroindustria',
-  'Corrugados',
+  'Corrugado',
   'Tempera Indutiva',
   'Tratamento Termico'
 ] as const;

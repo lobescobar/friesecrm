@@ -59,8 +59,11 @@ export function normalizarSegmentoERP(valor: string): SegmentoCliente | '' {
     return 'Agroindustria';
   }
 
-  if (segmentoNormalizado === 'corrugados') {
-    return 'Corrugados';
+  if (
+    segmentoNormalizado === 'corrugado' ||
+    segmentoNormalizado === 'corrugados'
+  ) {
+    return 'Corrugado';
   }
 
   if (

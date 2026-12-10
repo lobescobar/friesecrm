@@ -206,7 +206,7 @@ where not exists (
 );
 
 insert into public.emails_cancelamento_orcamentos (nome, email, ativo, padrao)
-select 'Vendas Corrugados', 'vendas.cr@friese.com.br', true, false
+select 'Vendas Corrugado', 'vendas.cr@friese.com.br', true, false
 where not exists (
   select 1
   from public.emails_cancelamento_orcamentos
@@ -230,8 +230,8 @@ insert into public.regras_cancelamento_segmentos (
   email_cancelamento_id
 )
 select
-  'Corrugados',
-  'corrugados',
+  'Corrugado',
+  'corrugado',
   emails_cancelamento_orcamentos.id
 from public.emails_cancelamento_orcamentos
 where lower(email) = lower('vendas.cr@friese.com.br')

@@ -3,7 +3,7 @@
 -- Coluna EK da planilha de cadastro de clientes é a origem do campo segmento.
 -- Valores oficiais:
 --   Agroindustria
---   Corrugados
+--   Corrugado
 --   Tempera Indutiva
 --   Tratamento Termico
 -- Vazios e valores fora do padrão devem ser desconsiderados.
@@ -35,7 +35,7 @@ set segmento =
     when lower(trim(segmento)) in (
       'corrugados',
       'corrugado'
-    ) then 'Corrugados'
+    ) then 'Corrugado'
 
     when lower(trim(segmento)) in (
       'tempera indutiva',
@@ -78,7 +78,7 @@ set segmentos_permitidos = coalesce(
           when lower(trim(valor)) in (
             'corrugados',
             'corrugado'
-          ) then 'Corrugados'
+          ) then 'Corrugado'
 
           when lower(trim(valor)) in (
             'tempera indutiva',
