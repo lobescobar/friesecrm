@@ -30,6 +30,10 @@ type RetornoUseOrcamentosAbertosCompat = {
   carregar?: () => void | Promise<void>;
   atualizar?: () => void | Promise<void>;
   refetch?: () => void | Promise<void>;
+  salvarPrevisaoFechamento?: (
+    orcamento: OrcamentoAbertoResumo,
+    mesAno: string
+  ) => Promise<void>;
 };
 
 type CampoOrdenacao = 'orcamento' | 'cliente' | 'emissao';
@@ -238,6 +242,8 @@ export default function AlertaOrcamentosAbertos({
   const [filtroEstado, setFiltroEstado] = useState(FILTRO_TODOS);
   const [filtroSegmento, setFiltroSegmento] = useState(FILTRO_TODOS);
   const [buscaNumeroOrcamento, setBuscaNumeroOrcamento] = useState('');
+  const [previsaoSalvando, setPrevisaoSalvando] = useState<string | null>(null);
+  const [erroPrevisao, setErroPrevisao] = useState<string | null>(null);
 
   const retornoHook =
     useOrcamentosAbertos(refreshKey) as RetornoUseOrcamentosAbertosCompat;
@@ -396,6 +402,30 @@ export default function AlertaOrcamentosAbertos({
     );
   }
 
+  async function alterarPrevisaoFechamento(
+    orcamento: OrcamentoAbertoResumo,
+    mesAno: string
+  ) {
+    if (!retornoHook.salvarPrevisaoFechamento) {
+      return;
+    }
+
+    setPrevisaoSalvando(orcamento.chave);
+    setErroPrevisao(null);
+
+    try {
+      await retornoHook.salvarPrevisaoFechamento(orcamento, mesAno);
+    } catch (error) {
+      setErroPrevisao(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível salvar a previsão de fechamento.'
+      );
+    } finally {
+      setPrevisaoSalvando(null);
+    }
+  }
+
   if (loading && total === 0) {
     return (
       <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
@@ -536,8 +566,17 @@ export default function AlertaOrcamentosAbertos({
             </div>
           </div>
 
+          {erroPrevisao ? (
+            <p
+              role="alert"
+              className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700"
+            >
+              {erroPrevisao}
+            </p>
+          ) : null}
+
           <div className="max-h-[420px] overflow-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[1180px] text-sm">
               <thead className="sticky top-0 border-b border-slate-200 bg-white">
                 <tr>
                   <th
@@ -581,6 +620,9 @@ export default function AlertaOrcamentosAbertos({
                   </th>
                   <th className="px-4 py-3 text-left font-semibold">
                     Vendedor
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold">
+                    Previsão de fechamento
                   </th>
                   <th className="px-4 py-3 text-right font-semibold">
                     Ação
@@ -644,6 +686,22 @@ export default function AlertaOrcamentosAbertos({
                           'Não atribuído'}
                       </td>
 
+                      <td className="px-4 py-3">
+                        <input
+                          type="month"
+                          value={orcamento.previsao_fechamento?.slice(0, 7) || ''}
+                          onChange={(event) =>
+                            alterarPrevisaoFechamento(
+                              orcamento,
+                              event.target.value
+                            )
+                          }
+                          disabled={previsaoSalvando === orcamento.chave}
+                          aria-label={`Previsão de fechamento do orçamento ${numeroOrcamento}`}
+                          className="h-9 w-40 rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-900 shadow-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:cursor-wait disabled:bg-slate-100"
+                        />
+                      </td>
+
                       <td className="px-4 py-3 text-right">
                         <Button
                           type="button"
@@ -660,7 +718,7 @@ export default function AlertaOrcamentosAbertos({
                 {orcamentosOrdenados.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       className="px-4 py-8 text-center text-sm text-slate-500"
                     >
                       Nenhum orçamento corresponde aos filtros selecionados.

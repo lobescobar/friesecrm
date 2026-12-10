@@ -23,6 +23,13 @@ export type OrcamentoAbertoResumo = {
   numero_orcamento: string;
   data_emissao: string;
   quantidade_itens: number;
+  previsao_fechamento: string | null;
+};
+
+type PrevisaoFechamento = {
+  codigo_cliente_loja: string;
+  numero_orcamento: string;
+  previsao_fechamento: string;
 };
 
 type StatusOrcamento = 'A' | 'B' | 'C';
@@ -81,7 +88,7 @@ const TAMANHO_PAGINA_SUPABASE = 1000;
 //    B = Fechado
 //    C = Cancelado
 const CHAVE_CACHE_ORCAMENTOS_ABERTOS =
-  'orcamentos-abertos:v10-segmento-ramo';
+  'orcamentos-abertos:v11-previsao-fechamento';
 
 function montarChaveCacheOrcamentosAbertos(origemImportacao: string | null) {
   return `${CHAVE_CACHE_ORCAMENTOS_ABERTOS}:${montarSufixoCacheOrigemImportacao(
@@ -198,7 +205,8 @@ function removerCamposInternos(
     vendedores_email: orcamento.vendedores_email,
     numero_orcamento: orcamento.numero_orcamento,
     data_emissao: orcamento.data_emissao,
-    quantidade_itens: orcamento.quantidade_itens
+    quantidade_itens: orcamento.quantidade_itens,
+    previsao_fechamento: orcamento.previsao_fechamento
   };
 }
 
@@ -232,6 +240,7 @@ function agruparEFiltrarOrcamentosAbertos(
         numero_orcamento: numeroOrcamento,
         data_emissao: dataEmissao,
         quantidade_itens: 1,
+        previsao_fechamento: null,
         statusFinal: linha.status
       });
       return;
@@ -335,6 +344,36 @@ async function buscarVendedoresAlcada() {
   return (data || []) as VendedorAlcada[];
 }
 
+async function buscarPrevisoesFechamento() {
+  const { data, error } = await supabase
+    .from('orcamentos_previsoes_fechamento')
+    .select('codigo_cliente_loja,numero_orcamento,previsao_fechamento');
+
+  if (error) {
+    throw error;
+  }
+
+  return (data || []) as PrevisaoFechamento[];
+}
+
+function aplicarPrevisoesFechamento(
+  orcamentos: OrcamentoAbertoResumo[],
+  previsoes: PrevisaoFechamento[]
+) {
+  const previsoesPorOrcamento = new Map(
+    previsoes.map((previsao) => [
+      `${previsao.codigo_cliente_loja}|${previsao.numero_orcamento}`,
+      previsao.previsao_fechamento
+    ])
+  );
+
+  return orcamentos.map((orcamento) => ({
+    ...orcamento,
+    previsao_fechamento:
+      previsoesPorOrcamento.get(orcamento.chave) || null
+  }));
+}
+
 function vendedorAtendeOrcamento(
   vendedor: VendedorAlcada,
   orcamento: OrcamentoAbertoResumo
@@ -374,14 +413,18 @@ async function carregarOrcamentosAbertosDaBase(
   origemImportacao: string | null
 ) {
   const dataLimite = calcularDataLimiteHistoricoOrcamentos();
-  const [linhas, vendedores] = await Promise.all([
+  const [linhas, vendedores, previsoes] = await Promise.all([
     buscarTodasLinhasOrcamentosHistorico(dataLimite, origemImportacao),
-    buscarVendedoresAlcada()
+    buscarVendedoresAlcada(),
+    buscarPrevisoesFechamento()
   ]);
 
-  return atribuirVendedores(
-    agruparEFiltrarOrcamentosAbertos(linhas),
-    vendedores
+  return aplicarPrevisoesFechamento(
+    atribuirVendedores(
+      agruparEFiltrarOrcamentosAbertos(linhas),
+      vendedores
+    ),
+    previsoes
   );
 }
 
@@ -531,12 +574,75 @@ export function useOrcamentosAbertos(refreshKey = 0) {
     return orcamentosRef.current;
   }, []);
 
+  const salvarPrevisaoFechamento = useCallback(
+    async (orcamento: OrcamentoAbertoResumo, mesAno: string) => {
+      const valor = mesAno.trim();
+
+      if (valor && !/^\d{4}-(0[1-9]|1[0-2])$/.test(valor)) {
+        throw new Error('Informe um mês e ano válidos.');
+      }
+
+      const previsao = valor ? `${valor}-01` : null;
+      const orcamentosAnteriores = orcamentosRef.current;
+      const orcamentosAtualizados = orcamentosAnteriores.map((item) =>
+        item.chave === orcamento.chave
+          ? { ...item, previsao_fechamento: previsao }
+          : item
+      );
+
+      orcamentosRef.current = orcamentosAtualizados;
+      setEstado((estadoAtual) => ({
+        ...estadoAtual,
+        orcamentos: orcamentosAtualizados
+      }));
+
+      let error: { message?: string } | null = null;
+
+      if (previsao) {
+        const resultado = await supabase
+          .from('orcamentos_previsoes_fechamento')
+          .upsert(
+            {
+              codigo_cliente_loja: orcamento.codigo_cliente_loja,
+              numero_orcamento: orcamento.numero_orcamento,
+              previsao_fechamento: previsao,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: 'codigo_cliente_loja,numero_orcamento' }
+          );
+
+        error = resultado.error;
+      } else {
+        const resultado = await supabase
+          .from('orcamentos_previsoes_fechamento')
+          .delete()
+          .eq('codigo_cliente_loja', orcamento.codigo_cliente_loja)
+          .eq('numero_orcamento', orcamento.numero_orcamento);
+
+        error = resultado.error;
+      }
+
+      if (error) {
+        orcamentosRef.current = orcamentosAnteriores;
+        setEstado((estadoAtual) => ({
+          ...estadoAtual,
+          orcamentos: orcamentosAnteriores
+        }));
+        throw new Error(error.message || 'Não foi possível salvar a previsão.');
+      }
+
+      await recarregar();
+    },
+    [recarregar]
+  );
+
   return {
     ...estado,
     total: estado.orcamentos.length,
     totalAbertos: estado.orcamentos.length,
     quantidade: estado.orcamentos.length,
     recarregar,
+    salvarPrevisaoFechamento,
     obterOrcamentosAtuais
   };
 }
