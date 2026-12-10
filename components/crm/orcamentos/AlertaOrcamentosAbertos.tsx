@@ -229,7 +229,7 @@ export default function AlertaOrcamentosAbertos({
   mostrarVazio = false,
   onSelecionarOrcamento
 }: AlertaOrcamentosAbertosProps) {
-  const [listaAberta, setListaAberta] = useState(false);
+  const [listaAberta, setListaAberta] = useState(true);
   const [ordenacao, setOrdenacao] = useState<OrdenacaoOrcamentos>({
     campo: 'orcamento',
     direcao: 'desc'
