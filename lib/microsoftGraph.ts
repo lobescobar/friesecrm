@@ -237,10 +237,12 @@ export async function enviarEmailMicrosoft365(params: {
   assunto: string;
   corpo: string;
   remetente?: string;
+  nomeRemetente?: string;
 }) {
   const remetente =
     params.remetente?.trim() ||
     lerVariavelObrigatoria('MICROSOFT_MAIL_SENDER');
+  const nomeRemetente = params.nomeRemetente?.trim();
   const token = await obterTokenMicrosoftGraph();
 
   const destinatarios = Array.from(
@@ -272,6 +274,16 @@ export async function enviarEmailMicrosoft365(params: {
       body: JSON.stringify({
         message: {
           subject: params.assunto,
+          ...(nomeRemetente
+            ? {
+                from: {
+                  emailAddress: {
+                    address: remetente,
+                    name: nomeRemetente
+                  }
+                }
+              }
+            : {}),
           body: {
             contentType: 'Text',
             content: params.corpo

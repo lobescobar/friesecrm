@@ -221,7 +221,8 @@ export async function GET(request: NextRequest) {
           corpo: montarEmailResumoOrcamentosAbertos(item, dataReferencia),
           remetente:
             process.env.REMINDER_MAIL_SENDER?.trim() ||
-            (modoTeste ? destinatarioTeste : undefined)
+            (modoTeste ? destinatarioTeste : undefined),
+          nomeRemetente: 'CRM Friese'
         });
 
         const { error: erroAtualizacao } = await supabase
