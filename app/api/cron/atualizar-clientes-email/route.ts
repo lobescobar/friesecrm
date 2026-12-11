@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
     const email = await buscarUltimoEmailComPlanilhaMicrosoft365({
       caixaPostal,
       assunto: ASSUNTO_CLIENTES,
-      extensoesPermitidas: ['xlsx', 'xls', 'csv']
+      extensoesPermitidas: ['xlsx', 'xls', 'csv', 'xml']
     });
 
     if (!email) {
