@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { supabase } from '../../lib/supabase';
@@ -63,13 +63,19 @@ function CRMContent() {
     isAdmin
   } = useAuth();
 
+  const areaDependeDaListaDeClientes =
+    areaAtiva === 'clientes' ||
+    areaAtiva === 'mapa' ||
+    (isAdmin && areaAtiva === 'administracao');
+
   const {
     clientes,
     loading: carregandoClientes,
+    loaded: clientesCarregados,
     error: erroClientes,
     carregarClientes,
     atualizarCliente
-  } = useClientes(profile);
+  } = useClientes(profile, areaDependeDaListaDeClientes);
 
   const {
     buscaEmpresa,
@@ -95,6 +101,8 @@ function CRMContent() {
   const [historicoInicialAberto, setHistoricoInicialAberto] = useState(false);
   const [orcamentoHistoricoFoco, setOrcamentoHistoricoFoco] = useState<string | null>(null);
   const [versaoOrcamentosAbertos, setVersaoOrcamentosAbertos] = useState(0);
+  const [erroAberturaCliente, setErroAberturaCliente] = useState<string | null>(null);
+  const clientesIndividuaisRef = useRef(new Map<string, Cliente>());
 
   const {
     contatos,
@@ -107,9 +115,47 @@ function CRMContent() {
   } = useContatos();
 
   const possuiClientesEmTela = clientes.length > 0;
-  const carregamentoInicialClientes = carregandoClientes && !possuiClientesEmTela;
-  const atualizandoClientesEmSegundoPlano = carregandoClientes && possuiClientesEmTela;
-  const erroBloqueanteClientes = Boolean(erroClientes) && !possuiClientesEmTela;
+  const carregamentoInicialClientes =
+    areaDependeDaListaDeClientes &&
+    !clientesCarregados &&
+    !possuiClientesEmTela;
+  const atualizandoClientesEmSegundoPlano =
+    areaDependeDaListaDeClientes &&
+    carregandoClientes &&
+    possuiClientesEmTela;
+  const erroBloqueanteClientes =
+    areaDependeDaListaDeClientes &&
+    Boolean(erroClientes) &&
+    !possuiClientesEmTela;
+
+  const buscarClientePorId = useCallback(
+    async (clienteId: string) => {
+      const clienteIndividual = clientesIndividuaisRef.current.get(clienteId);
+
+      if (clienteIndividual) {
+        return clienteIndividual;
+      }
+
+      const { data, error } = await supabase
+        .from('clientes')
+        .select('*')
+        .eq('id', clienteId)
+        .maybeSingle();
+
+      if (error) {
+        throw error;
+      }
+
+      const clienteEncontrado = (data as Cliente | null) || null;
+
+      if (clienteEncontrado) {
+        clientesIndividuaisRef.current.set(clienteId, clienteEncontrado);
+      }
+
+      return clienteEncontrado;
+    },
+    []
+  );
 
   useEffect(() => {
     if (!verificandoLogin && !profile) {
@@ -124,45 +170,65 @@ function CRMContent() {
   }, [clienteSelecionado?.id, carregarContatos]);
 
   useEffect(() => {
-    if (carregandoClientes) {
-      return undefined;
+    let efeitoAtivo = true;
+
+    if (!clienteParametro) {
+      const timeoutId = window.setTimeout(() => {
+        if (!efeitoAtivo) {
+          return;
+        }
+
+        setClienteSelecionado(null);
+        setHistoricoInicialAberto(false);
+        setOrcamentoHistoricoFoco(null);
+        setErroAberturaCliente(null);
+      }, 0);
+
+      return () => {
+        efeitoAtivo = false;
+        window.clearTimeout(timeoutId);
+      };
     }
 
-    const timeoutId = window.setTimeout(() => {
-      if (!clienteParametro) {
-        setClienteSelecionado(null);
-        setHistoricoInicialAberto(false);
-        setOrcamentoHistoricoFoco(null);
-        return;
+    const carregarClienteDaNavegacao = async () => {
+      try {
+        const clienteEncontrado = await buscarClientePorId(clienteParametro);
+
+        if (!efeitoAtivo) {
+          return;
+        }
+
+        if (!clienteEncontrado) {
+          resetarNavegacao();
+          setClienteSelecionado(null);
+          setHistoricoInicialAberto(false);
+          setOrcamentoHistoricoFoco(null);
+          return;
+        }
+
+        setErroAberturaCliente(null);
+        setClienteSelecionado(clienteEncontrado);
+        setHistoricoInicialAberto(
+          secaoParametro === 'historico' || Boolean(orcamentoParametro)
+        );
+        setOrcamentoHistoricoFoco(orcamentoParametro);
+      } catch (error) {
+        if (!efeitoAtivo) {
+          return;
+        }
+
+        console.error('Erro ao abrir cliente pela navegação:', error);
+        setErroAberturaCliente('Não foi possível abrir os dados do cliente.');
       }
+    };
 
-      const clienteEncontrado = clientes.find(
-        (cliente) => cliente.id === clienteParametro
-      );
+    void carregarClienteDaNavegacao();
 
-      if (!clienteEncontrado && clientes.length === 0) {
-        return;
-      }
-
-      if (!clienteEncontrado) {
-        resetarNavegacao();
-        setClienteSelecionado(null);
-        setHistoricoInicialAberto(false);
-        setOrcamentoHistoricoFoco(null);
-        return;
-      }
-
-      setClienteSelecionado(clienteEncontrado);
-      setHistoricoInicialAberto(
-        secaoParametro === 'historico' || Boolean(orcamentoParametro)
-      );
-      setOrcamentoHistoricoFoco(orcamentoParametro);
-    }, 0);
-
-    return () => window.clearTimeout(timeoutId);
+    return () => {
+      efeitoAtivo = false;
+    };
   }, [
-    carregandoClientes,
-    clientes,
+    buscarClientePorId,
     clienteParametro,
     secaoParametro,
     orcamentoParametro,
@@ -181,6 +247,7 @@ function CRMContent() {
     dados: Partial<Cliente>
   ) => {
     const atualizado = await atualizarCliente(id, dados);
+    clientesIndividuaisRef.current.set(id, atualizado);
     setClienteSelecionado((atual) =>
       atual?.id === id ? { ...atual, ...atualizado } : atual
     );
@@ -191,43 +258,72 @@ function CRMContent() {
     setVersaoOrcamentosAbertos((versaoAtual) => versaoAtual + 1);
   };
 
-  const selecionarCliente = (cliente: Cliente) => {
-    setHistoricoInicialAberto(false);
-    setOrcamentoHistoricoFoco(null);
-    setClienteSelecionado(cliente);
-    atualizarParametrosNavegacao({
-      cliente: cliente.id,
-      aba: 'dados',
-      orcamento: null
-    });
-  };
+  const selecionarCliente = async (cliente: Cliente) => {
+    try {
+      const clienteCompleto = await buscarClientePorId(cliente.id);
 
-  const abrirClienteDoFunil = (clienteId: string) => {
-    const cliente = clientes.find((item) => item.id === clienteId);
+      if (!clienteCompleto) {
+        setErroAberturaCliente('Cliente não encontrado.');
+        return;
+      }
 
-    if (cliente) {
-      selecionarCliente(cliente);
+      setErroAberturaCliente(null);
+      setHistoricoInicialAberto(false);
+      setOrcamentoHistoricoFoco(null);
+      setClienteSelecionado(clienteCompleto);
+      atualizarParametrosNavegacao({
+        cliente: clienteCompleto.id,
+        aba: 'dados',
+        orcamento: null
+      });
+    } catch (error) {
+      console.error('Erro ao abrir cliente:', error);
+      setErroAberturaCliente('Não foi possível abrir os dados do cliente.');
     }
   };
 
-  const abrirHistoricoPorCliente = (
+  const abrirClienteDoFunil = async (clienteId: string) => {
+    try {
+      const cliente = await buscarClientePorId(clienteId);
+
+      if (!cliente) {
+        setErroAberturaCliente('Cliente não encontrado.');
+        return;
+      }
+
+      setErroAberturaCliente(null);
+      await selecionarCliente(cliente);
+    } catch (error) {
+      console.error('Erro ao abrir cliente pelo funil:', error);
+      setErroAberturaCliente('Não foi possível abrir os dados do cliente.');
+    }
+  };
+
+  const abrirHistoricoPorCliente = async (
     clienteId: string,
     numeroOrcamento: string
   ) => {
-    const cliente = clientes.find((item) => item.id === clienteId);
+    try {
+      const cliente = await buscarClientePorId(clienteId);
 
-    if (!cliente) {
-      return;
+      if (!cliente) {
+        setErroAberturaCliente('Cliente não encontrado.');
+        return;
+      }
+
+      setErroAberturaCliente(null);
+      setHistoricoInicialAberto(true);
+      setOrcamentoHistoricoFoco(numeroOrcamento);
+      setClienteSelecionado(cliente);
+      atualizarParametrosNavegacao({
+        cliente: cliente.id,
+        aba: 'historico',
+        orcamento: numeroOrcamento
+      });
+    } catch (error) {
+      console.error('Erro ao abrir histórico do cliente:', error);
+      setErroAberturaCliente('Não foi possível abrir o histórico do cliente.');
     }
-
-    setHistoricoInicialAberto(true);
-    setOrcamentoHistoricoFoco(numeroOrcamento);
-    setClienteSelecionado(cliente);
-    atualizarParametrosNavegacao({
-      cliente: cliente.id,
-      aba: 'historico',
-      orcamento: numeroOrcamento
-    });
   };
 
   const abrirHistoricoPorOrcamentoAberto = (orcamento: OrcamentoAbertoResumo) => {
@@ -235,7 +331,7 @@ function CRMContent() {
       return;
     }
 
-    abrirHistoricoPorCliente(
+    void abrirHistoricoPorCliente(
       orcamento.cliente_id,
       orcamento.numero_orcamento
     );
@@ -305,6 +401,26 @@ function CRMContent() {
           </div>
         ) : null}
 
+        {erroAberturaCliente ? (
+          <div
+            className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            role="alert"
+          >
+            {erroAberturaCliente}
+          </div>
+        ) : null}
+
+        <NavegacaoAreasCRM
+          areaAtiva={
+            !isAdmin &&
+            (areaAtiva === 'administracao' || areaAtiva === 'auditoria')
+              ? 'funil'
+              : areaAtiva
+          }
+          isAdmin={isAdmin}
+          onChange={setAreaAtiva}
+        />
+
         {carregamentoInicialClientes ? (
           <div className="space-y-4">
             <LoadingSpinner label="Carregando clientes..." />
@@ -346,17 +462,6 @@ function CRMContent() {
                 Não foi possível atualizar os clientes agora. Os dados em tela foram mantidos.
               </div>
             ) : null}
-
-            <NavegacaoAreasCRM
-              areaAtiva={
-                !isAdmin &&
-                (areaAtiva === 'administracao' || areaAtiva === 'auditoria')
-                  ? 'funil'
-                  : areaAtiva
-              }
-              isAdmin={isAdmin}
-              onChange={setAreaAtiva}
-            />
 
             {areaAtiva === 'clientes' ? (
               <div className="space-y-4">

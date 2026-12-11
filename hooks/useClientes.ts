@@ -22,45 +22,29 @@ function montarChaveCacheClientes(profile: Profile | null) {
     .join(',');
   const estados = [...(profile.estados_permitidos || [])].sort().join(',');
 
-  return `clientes:v3-lembrete-observacoes:${profile.id}:${profile.role}:${segmentos}:${estados}`;
+  return `clientes:v4-lista-leve:${profile.id}:${profile.role}:${segmentos}:${estados}`;
 }
 
-export function useClientes(profile: Profile | null) {
+export function useClientes(
+  profile: Profile | null,
+  carregarAutomaticamente = true
+) {
   const cacheKey = useMemo(() => montarChaveCacheClientes(profile), [profile]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const clientesRef = useRef<Cliente[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     clientesRef.current = clientes;
   }, [clientes]);
 
-  useEffect(() => {
-    if (!cacheKey || clientesRef.current.length > 0) {
-      return undefined;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      const clientesEmCache = lerCacheSessao<Cliente[]>(
-        cacheKey,
-        CACHE_TTL_MEDIO_MS
-      );
-
-      if (clientesEmCache?.length && clientesRef.current.length === 0) {
-        clientesRef.current = clientesEmCache;
-        setClientes(clientesEmCache);
-        setLoading(false);
-      }
-    }, 0);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [cacheKey]);
-
   const carregarClientes = useCallback(async () => {
     if (!profile || !cacheKey) {
       setClientes([]);
       setLoading(false);
+      setLoaded(true);
       return;
     }
 
@@ -88,7 +72,9 @@ export function useClientes(profile: Profile | null) {
       while (true) {
         let query = supabase
           .from('clientes')
-          .select('*')
+          .select(
+            'id,codigo_cliente,empresa,razao_social,nome_fantasia,cnpj,segmento,cidade,estado,status,comprou_ultimos_12_meses,endereco,latitude,longitude,telefone,created_at,updated_at'
+          )
           .order('empresa', { ascending: true })
           .range(inicio, inicio + tamanhoPagina - 1);
 
@@ -132,6 +118,7 @@ export function useClientes(profile: Profile | null) {
       }
     } finally {
       setLoading(false);
+      setLoaded(true);
     }
   }, [profile, cacheKey]);
 
@@ -170,16 +157,21 @@ export function useClientes(profile: Profile | null) {
   );
 
   useEffect(() => {
+    if (!carregarAutomaticamente || loaded) {
+      return undefined;
+    }
+
     const timeout = window.setTimeout(() => {
       void carregarClientes();
     }, 0);
 
     return () => window.clearTimeout(timeout);
-  }, [carregarClientes]);
+  }, [carregarAutomaticamente, carregarClientes, loaded]);
 
   return {
     clientes,
     loading,
+    loaded,
     error,
     carregarClientes,
     atualizarCliente,
