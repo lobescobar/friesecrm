@@ -58,6 +58,11 @@ recente cujo assunto seja exatamente `ORÇAMENTOS AI` e processa o anexo Excel
 (`.xlsx`, `.xls` ou SpreadsheetML `.xml`).
 O agendamento ocorre diariamente às 12:30 e 20:30 no horário de São Paulo.
 
+A atualização automática dos cadastros de clientes usa a mesma caixa postal e
+os mesmos horários. Ela seleciona o e-mail mais recente cujo assunto seja
+exatamente `Cadastro de clientes`, processa anexos `.xlsx`, `.xls` ou `.csv` e
+preserva os campos manuais já registrados no CRM.
+
 Arquivos que não devem ser enviados ou versionados:
 
 ```txt

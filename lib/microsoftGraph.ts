@@ -104,13 +104,24 @@ async function erroMicrosoftGraph(resposta: Response, operacao: string) {
 export async function buscarUltimoEmailComPlanilhaMicrosoft365(params: {
   caixaPostal: string;
   assunto: string;
+  extensoesPermitidas?: string[];
 }) {
   const caixaPostal = params.caixaPostal.trim().toLowerCase();
   const assunto = params.assunto.trim();
+  const extensoesPermitidas = (
+    params.extensoesPermitidas || ['xlsx', 'xls', 'xml']
+  )
+    .map((extensao) => extensao.trim().toLowerCase().replace(/^\./, ''))
+    .filter((extensao) => /^[a-z0-9]+$/.test(extensao));
 
-  if (!caixaPostal || !assunto) {
+  if (!caixaPostal || !assunto || extensoesPermitidas.length === 0) {
     throw new Error('Caixa postal e assunto são obrigatórios para buscar a planilha.');
   }
+
+  const padraoExtensao = new RegExp(
+    `\\.(${extensoesPermitidas.join('|')})$`,
+    'i'
+  );
 
   const token = await obterTokenMicrosoftGraph();
   const query = new URLSearchParams({
@@ -178,13 +189,15 @@ export async function buscarUltimoEmailComPlanilhaMicrosoft365(params: {
       (item) =>
         item.id &&
         !item.isInline &&
-        /\.(xlsx|xls|xml)$/i.test(String(item.name || ''))
+        padraoExtensao.test(String(item.name || ''))
     )
     .sort((primeiro, segundo) => (segundo.size || 0) - (primeiro.size || 0))[0];
 
   if (!anexo?.id || !anexo.name) {
     throw new Error(
-      `O e-mail mais recente com assunto ${assunto} não possui anexo .xlsx, .xls ou .xml.`
+      `O e-mail mais recente com assunto ${assunto} não possui anexo ${extensoesPermitidas
+        .map((extensao) => `.${extensao}`)
+        .join(', ')}.`
     );
   }
 
