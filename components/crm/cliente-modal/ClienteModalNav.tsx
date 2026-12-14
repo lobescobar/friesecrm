@@ -15,32 +15,26 @@ type ClienteModalNavProps = {
 const secoes: Array<{
   id: ClienteModalSecao;
   label: string;
-  descricao: string;
 }> = [
   {
     id: 'dados',
-    label: 'Dados',
-    descricao: 'cadastro'
+    label: 'Dados'
   },
   {
     id: 'contatos',
-    label: 'Contatos',
-    descricao: 'pessoas'
+    label: 'Contatos'
   },
   {
     id: 'historico',
-    label: 'Histórico',
-    descricao: 'orçamentos'
+    label: 'Histórico'
   },
   {
     id: 'chamado-equipamentos',
-    label: 'Equipamentos',
-    descricao: 'assistência'
+    label: 'Equipamentos'
   },
   {
     id: 'observacoes',
-    label: 'Observações',
-    descricao: 'anotações'
+    label: 'Observações'
   }
 ];
 
@@ -62,20 +56,13 @@ export default function ClienteModalNav({
               key={secao.id}
               type="button"
               onClick={() => onChange(secao.id)}
-              className={`rounded-2xl border px-4 py-3 text-left transition ${
+              className={`flex min-h-[58px] items-center justify-center rounded-2xl border px-4 py-3 text-center transition ${
                 ativo
                   ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
                   : 'border-transparent bg-white text-slate-600 hover:border-slate-200 hover:bg-slate-50'
               }`}
             >
-              <span className="block text-sm font-bold">{secao.label}</span>
-              <span
-                className={`mt-0.5 hidden text-xs lg:block ${
-                  ativo ? 'text-slate-200' : 'text-slate-400'
-                }`}
-              >
-                {secao.descricao}
-              </span>
+              <span className="text-sm font-bold">{secao.label}</span>
             </button>
           );
         })}
