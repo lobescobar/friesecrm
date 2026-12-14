@@ -255,7 +255,7 @@ function montarChaveCache(
   ).join(',');
   const origem = montarSufixoCacheOrigemImportacao(origemImportacao);
 
-  return `funil-orcamentos:v27-previsoes-${origem}:${alcance}:area-${area}:periodos-${periodos}:meses-${meses}`;
+  return `funil-orcamentos:v28-resumo-rpc-${origem}:${alcance}:area-${area}:periodos-${periodos}:meses-${meses}`;
 }
 
 function montarChaveCacheOpcoes(
@@ -265,7 +265,7 @@ function montarChaveCacheOpcoes(
   const alcance = isAdmin ? 'admin-todos' : `vendedor-${calcularAnoCorrente()}`;
   const origem = montarSufixoCacheOrigemImportacao(origemImportacao);
 
-  return `funil-orcamentos:opcoes:v4-historico-completo-${origem}:${alcance}`;
+  return `funil-orcamentos:opcoes:v5-rpc-${origem}:${alcance}`;
 }
 
 function extrairPartesData(data?: string | null) {
@@ -560,56 +560,198 @@ async function buscarTodasAsPaginas<T extends { id: string }>(
   return linhas;
 }
 
-type LinhaOpcoesFunil = {
-  id: string;
-  status: StatusFunilOrcamento;
-  ramo: string | null;
-  data_emissao?: string | null;
-  data_fechamento?: string | null;
-  data_cancelamento?: string | null;
+type LinhaOpcoesFunilRpc = {
+  areas: string[] | null;
+  periodos: number[] | null;
+};
+
+type LinhaResumoFunilRpc = {
+  status: IndicadorFunilOrcamento | 'T';
+  quantidade_orcamentos: number | string | null;
+  quantidade_itens: number | string | null;
+  quantidade_clientes: number | string | null;
+  valor_total: number | string | null;
+  ticket_medio: number | string | null;
 };
 
 async function buscarOpcoesFunilOrcamentos(isAdmin: boolean) {
-  const linhas: LinhaOpcoesFunil[] = [];
+  if (!isAdmin) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('segmentos_permitidos')
+      .limit(1)
+      .maybeSingle();
 
-  for (const status of STATUS_ORDEM) {
-    const campoData = DATA_REFERENCIA_STATUS[status];
+    if (error) {
+      throw error;
+    }
 
-    const linhasStatus = await buscarTodasAsPaginas<LinhaOpcoesFunil>(() => {
-      return supabase
-        .from('orcamentos_historico')
-        .select(`id, status, ramo, ${campoData}`)
-        .eq('status', status);
-    });
+    const perfil = data as Pick<Profile, 'segmentos_permitidos'> | null;
+    const areas = Array.from(
+      new Set(
+        (perfil?.segmentos_permitidos || [])
+          .map((segmento) => {
+            const texto = normalizarTexto(segmento);
 
-    linhas.push(...linhasStatus);
+            return normalizarSegmento(texto) === 'corrugado'
+              ? 'Corrugado'
+              : texto;
+          })
+          .filter(Boolean)
+      )
+    ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    return {
+      areas,
+      periodos: [calcularAnoCorrente()],
+      meses: Object.keys(MESES_NOMES)
+    };
   }
 
-  const areas = new Set<string>();
-  const periodos = new Set<string>();
+  const { data, error } = await supabase.rpc('crm_funil_opcoes_agregadas');
 
-  linhas.forEach((linha) => {
-    const area = normalizarTexto(linha.ramo);
+  if (error) {
+    throw error;
+  }
 
-    if (area) {
-      areas.add(area);
-    }
-
-    const campoData = DATA_REFERENCIA_STATUS[linha.status];
-    const { ano } = extrairPartesData(linha[campoData] as string | null);
-
-    if (ano) {
-      periodos.add(ano);
-    }
-  });
+  const linha = ((data || []) as LinhaOpcoesFunilRpc[])[0];
+  const areas = (linha?.areas || [])
+    .map(normalizarTexto)
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const periodos = (linha?.periodos || [])
+    .map(String)
+    .filter(Boolean)
+    .sort(ordenarDecrescente);
 
   return {
-    areas: Array.from(areas).sort((a, b) => a.localeCompare(b, 'pt-BR')),
-    periodos: isAdmin
-      ? Array.from(periodos).sort(ordenarDecrescente)
-      : [calcularAnoCorrente()],
+    areas,
+    periodos,
     meses: Object.keys(MESES_NOMES)
   };
+}
+
+function normalizarNumeroRpc(valor: number | string | null | undefined) {
+  const numero = Number(valor || 0);
+
+  return Number.isFinite(numero) ? numero : 0;
+}
+
+async function buscarResumoFunilAgregado(
+  filtros: FiltrosFunilOrcamentos,
+  origemImportacao: string | null,
+  periodoDescricao: string
+) {
+  const periodos = obterValoresSelecionados(
+    filtros.periodos,
+    FILTRO_TODOS_PERIODOS
+  )
+    .map(Number)
+    .filter((ano) => Number.isInteger(ano) && ano > 0);
+  const meses = obterValoresSelecionados(
+    filtros.meses,
+    FILTRO_TODOS_MESES
+  )
+    .map(Number)
+    .filter((mes) => Number.isInteger(mes) && mes >= 1 && mes <= 12);
+
+  const { data, error } = await supabase.rpc('crm_funil_resumo_agregado', {
+    p_area: filtros.area === FILTRO_TODAS_AREAS ? null : filtros.area,
+    p_periodos: periodos.length > 0 ? periodos : null,
+    p_meses: meses.length > 0 ? meses : null,
+    p_origem_importacao: origemImportacao
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  const linhas = (data || []) as LinhaResumoFunilRpc[];
+  const linhasPorStatus = new Map(
+    linhas.map((linha) => [linha.status, linha])
+  );
+  const statusSemPercentual = STATUS_ORDEM.map((status) => {
+    const linha = linhasPorStatus.get(status);
+    const quantidadeOrcamentos = normalizarNumeroRpc(
+      linha?.quantidade_orcamentos
+    );
+    const valorTotal = normalizarNumeroRpc(linha?.valor_total);
+
+    return {
+      status,
+      titulo: STATUS_CONFIG[status].titulo,
+      descricao: STATUS_CONFIG[status].descricao,
+      quantidadeOrcamentos,
+      quantidadeItens: normalizarNumeroRpc(linha?.quantidade_itens),
+      quantidadeClientes: normalizarNumeroRpc(linha?.quantidade_clientes),
+      percentual: 0,
+      valorTotal,
+      ticketMedio:
+        normalizarNumeroRpc(linha?.ticket_medio) ||
+        (quantidadeOrcamentos > 0 ? valorTotal / quantidadeOrcamentos : 0)
+    } satisfies FunilOrcamentoResumoStatus;
+  });
+  const valorTotalStatus = statusSemPercentual.reduce(
+    (total, item) => total + item.valorTotal,
+    0
+  );
+  const quantidadeTotalStatus = statusSemPercentual.reduce(
+    (total, item) => total + item.quantidadeOrcamentos,
+    0
+  );
+  const status = statusSemPercentual.map((item) => ({
+    ...item,
+    percentual:
+      valorTotalStatus > 0
+        ? Math.round((item.valorTotal / valorTotalStatus) * 100)
+        : quantidadeTotalStatus > 0
+          ? Math.round(
+              (item.quantidadeOrcamentos / quantidadeTotalStatus) * 100
+            )
+          : 0
+  }));
+  const linhaTotal = linhasPorStatus.get('T');
+  const totalOrcamentos = normalizarNumeroRpc(
+    linhaTotal?.quantidade_orcamentos
+  );
+  const valorTotal = normalizarNumeroRpc(linhaTotal?.valor_total);
+  const linhaPrevistos = linhasPorStatus.get('P');
+  const quantidadePrevistos = normalizarNumeroRpc(
+    linhaPrevistos?.quantidade_orcamentos
+  );
+  const valorPrevistos = normalizarNumeroRpc(linhaPrevistos?.valor_total);
+
+  const resumo: FunilOrcamentosResumo = {
+    totalOrcamentos,
+    totalItens: normalizarNumeroRpc(linhaTotal?.quantidade_itens),
+    totalClientes: normalizarNumeroRpc(linhaTotal?.quantidade_clientes),
+    valorTotal,
+    ticketMedio:
+      normalizarNumeroRpc(linhaTotal?.ticket_medio) ||
+      (totalOrcamentos > 0 ? valorTotal / totalOrcamentos : 0),
+    periodoDescricao,
+    metas: metasVazias,
+    status
+  };
+  const previstos: FunilOrcamentoResumoStatus = {
+    status: 'P',
+    titulo: STATUS_CONFIG.P.titulo,
+    descricao: STATUS_CONFIG.P.descricao,
+    quantidadeOrcamentos: quantidadePrevistos,
+    quantidadeItens: normalizarNumeroRpc(linhaPrevistos?.quantidade_itens),
+    quantidadeClientes: normalizarNumeroRpc(
+      linhaPrevistos?.quantidade_clientes
+    ),
+    percentual: 0,
+    valorTotal: valorPrevistos,
+    ticketMedio:
+      normalizarNumeroRpc(linhaPrevistos?.ticket_medio) ||
+      (quantidadePrevistos > 0
+        ? valorPrevistos / quantidadePrevistos
+        : 0)
+  };
+
+  return { resumo, previstos };
 }
 
 async function buscarLinhasPorStatus(
@@ -717,47 +859,6 @@ async function buscarLinhasPrevistas(
 
   return linhasAbertas.filter((linha) =>
     chavesPrevistas.has(obterChaveOrcamento(linha))
-  );
-}
-
-async function buscarLinhasTotalOrcado(
-  filtros: FiltrosFunilOrcamentos,
-  origemImportacao: string | null
-) {
-  const intervalo = montarIntervaloData(filtros);
-  const filtroDataAtivo = filtroDataEstaAtivo(filtros);
-
-  const linhas = await buscarTodasAsPaginas<LinhaFunilBase>(() => {
-    let query = supabase
-      .from('orcamentos_historico')
-      .select(
-        'id, cliente_id, codigo_cliente_loja, numero_orcamento, numero_it_completo, status, valor_total, data_emissao'
-      )
-      .in('status', ['A', 'B', 'C']);
-
-    if (filtros.area !== FILTRO_TODAS_AREAS) {
-      query = query.eq('ramo', filtros.area);
-    }
-
-    if (origemImportacao) {
-      query = query.eq('origem_importacao', origemImportacao);
-    }
-
-    if (filtroDataAtivo) {
-      query = query.not('data_emissao', 'is', null);
-    }
-
-    if (intervalo) {
-      query = query
-        .gte('data_emissao', intervalo.inicio)
-        .lt('data_emissao', intervalo.fim);
-    }
-
-    return query;
-  });
-
-  return linhas.filter((linha) =>
-    linhaDentroFiltrosData(linha.data_emissao, filtros)
   );
 }
 
@@ -876,85 +977,6 @@ async function buscarClientesFunil(clienteIds: string[]) {
 }
 
 
-
-function calcularResumoStatus(
-  status: StatusFunilOrcamento,
-  linhas: LinhaFunilBase[]
-): FunilOrcamentoResumoStatus {
-  const orcamentosUnicos = new Set<string>();
-  const clientesUnicos = new Set<string>();
-  let valorTotal = 0;
-
-  linhas.forEach((linha) => {
-    const chave = obterChaveOrcamento(linha);
-
-    if (chave) {
-      orcamentosUnicos.add(chave);
-    }
-
-    if (linha.cliente_id) {
-      clientesUnicos.add(linha.cliente_id);
-    }
-
-    valorTotal += normalizarValorMonetario(linha.valor_total);
-  });
-
-  const quantidadeOrcamentos = orcamentosUnicos.size || linhas.length;
-
-  return {
-    status,
-    titulo: STATUS_CONFIG[status].titulo,
-    descricao: STATUS_CONFIG[status].descricao,
-    quantidadeOrcamentos,
-    quantidadeItens: linhas.length,
-    quantidadeClientes: clientesUnicos.size,
-    percentual: 0,
-    valorTotal,
-    ticketMedio: quantidadeOrcamentos > 0 ? valorTotal / quantidadeOrcamentos : 0
-  };
-}
-
-function calcularResumoPrevistos(
-  linhas: LinhaFunilBase[]
-): FunilOrcamentoResumoStatus {
-  const resumoAbertosPrevistos = calcularResumoStatus('A', linhas);
-
-  return {
-    ...resumoAbertosPrevistos,
-    status: 'P',
-    titulo: STATUS_CONFIG.P.titulo,
-    descricao: STATUS_CONFIG.P.descricao,
-    percentual: 0
-  };
-}
-
-
-function calcularTotalAnalisadoPorEmissao(linhas: LinhaFunilBase[]) {
-  const orcamentosUnicos = new Set<string>();
-  const clientesUnicos = new Set<string>();
-  let valorTotal = 0;
-
-  linhas.forEach((linha) => {
-    const chave = obterChaveOrcamento(linha);
-
-    if (chave) {
-      orcamentosUnicos.add(chave);
-    }
-
-    if (linha.cliente_id) {
-      clientesUnicos.add(linha.cliente_id);
-    }
-
-    valorTotal += normalizarValorMonetario(linha.valor_total);
-  });
-
-  return {
-    totalOrcamentos: orcamentosUnicos.size || linhas.length,
-    totalItens: linhas.length,
-    totalClientes: clientesUnicos.size,
-    valorTotal
-  };
-}
 
 function calcularPercentualMeta(realizado: number, meta: number) {
   if (meta <= 0) {
@@ -1086,63 +1108,6 @@ function calcularResumoMetas(
   };
 }
 
-function calcularResumo(
-  linhasPorStatus: Record<StatusFunilOrcamento, LinhaFunilBase[]>,
-  linhasTotalAnalisado: LinhaFunilBase[],
-  periodoDescricao: string
-): FunilOrcamentosResumo {
-  const statusSemPercentual = STATUS_ORDEM.map((status) =>
-    calcularResumoStatus(status, linhasPorStatus[status])
-  );
-
-  const valorTotalStatus = statusSemPercentual.reduce(
-    (total, item) => total + item.valorTotal,
-    0
-  );
-  const quantidadeTotalStatus = statusSemPercentual.reduce(
-    (total, item) => total + item.quantidadeOrcamentos,
-    0
-  );
-
-  const clientesUnicos = new Set<string>();
-  STATUS_ORDEM.forEach((status) => {
-    linhasPorStatus[status].forEach((linha) => {
-      if (linha.cliente_id) {
-        clientesUnicos.add(linha.cliente_id);
-      }
-    });
-  });
-
-  const totalAnalisado = calcularTotalAnalisadoPorEmissao(
-    linhasTotalAnalisado
-  );
-
-  const status = statusSemPercentual.map((item) => ({
-    ...item,
-    percentual:
-      valorTotalStatus > 0
-        ? Math.round((item.valorTotal / valorTotalStatus) * 100)
-        : quantidadeTotalStatus > 0
-          ? Math.round((item.quantidadeOrcamentos / quantidadeTotalStatus) * 100)
-          : 0
-  }));
-
-  return {
-    totalOrcamentos: totalAnalisado.totalOrcamentos,
-    totalItens: totalAnalisado.totalItens,
-    totalClientes: totalAnalisado.totalClientes,
-    valorTotal: totalAnalisado.valorTotal,
-    ticketMedio:
-      totalAnalisado.totalOrcamentos > 0
-        ? totalAnalisado.valorTotal / totalAnalisado.totalOrcamentos
-        : 0,
-    periodoDescricao,
-    metas: metasVazias,
-    status
-  };
-}
-
-
 export function useFunilOrcamentos(isAdmin: boolean, refreshKey = 0) {
   const [filtros, setFiltros] = useState<FiltrosFunilOrcamentos>(() =>
     montarFiltrosIniciais()
@@ -1246,21 +1211,21 @@ export function useFunilOrcamentos(isAdmin: boolean, refreshKey = 0) {
 
       const [
         opcoes,
-        abertos,
+        resumoAgregado,
         fechados,
         previstos,
-        cancelados,
-        totalAnalisado,
         metas,
         vendedores
       ] =
         await Promise.all([
           promessaOpcoes,
-          buscarLinhasPorStatus('A', filtros, origemConsulta),
+          buscarResumoFunilAgregado(
+            filtros,
+            origemConsulta,
+            periodoDescricao
+          ),
           buscarLinhasPorStatus('B', filtros, origemConsulta),
           buscarLinhasPrevistas(filtros, origemConsulta),
-          buscarLinhasPorStatus('C', filtros, origemConsulta),
-          buscarLinhasTotalOrcado(filtros, origemConsulta),
           buscarMetasComerciais(),
           buscarVendedoresFunil()
         ]);
@@ -1275,15 +1240,7 @@ export function useFunilOrcamentos(isAdmin: boolean, refreshKey = 0) {
         return;
       }
 
-      const resumoBase = calcularResumo(
-        {
-          A: abertos,
-          B: fechados,
-          C: cancelados
-        },
-        totalAnalisado,
-        periodoDescricao
-      );
+      const resumoBase = resumoAgregado.resumo;
       const realizadoGlobal =
         resumoBase.status.find((item) => item.status === 'B')?.valorTotal || 0;
       const metasVigentes = selecionarMetasVigentes(metas);
@@ -1291,7 +1248,7 @@ export function useFunilOrcamentos(isAdmin: boolean, refreshKey = 0) {
         vendedores,
         filtros.area
       );
-      const resumoPrevistos = calcularResumoPrevistos(previstos);
+      const resumoPrevistos = resumoAgregado.previstos;
       const resumoMetas = calcularResumoMetas(
         metasVigentes,
         vendedoresDaArea,
