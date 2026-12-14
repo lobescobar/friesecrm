@@ -18,7 +18,7 @@ const secoes: Array<{
 }> = [
   {
     id: 'dados',
-    label: 'Dados'
+    label: 'Cadastro'
   },
   {
     id: 'contatos',
@@ -26,7 +26,7 @@ const secoes: Array<{
   },
   {
     id: 'historico',
-    label: 'Histórico'
+    label: 'Orçamentos'
   },
   {
     id: 'chamado-equipamentos',
@@ -34,7 +34,7 @@ const secoes: Array<{
   },
   {
     id: 'observacoes',
-    label: 'Observações'
+    label: 'Histórico'
   }
 ];
 
@@ -59,7 +59,7 @@ export default function ClienteModalNav({
               className={`flex min-h-[58px] items-center justify-center rounded-2xl border px-4 py-3 text-center transition ${
                 ativo
                   ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                  : 'border-transparent bg-white text-slate-600 hover:border-slate-200 hover:bg-slate-50'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:bg-slate-50'
               }`}
             >
               <span className="text-sm font-bold">{secao.label}</span>
