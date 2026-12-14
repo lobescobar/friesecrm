@@ -22,7 +22,7 @@ function montarChaveCacheClientes(profile: Profile | null) {
     .join(',');
   const estados = [...(profile.estados_permitidos || [])].sort().join(',');
 
-  return `clientes:v4-lista-leve:${profile.id}:${profile.role}:${segmentos}:${estados}`;
+  return `clientes:v5-lista-leve:${profile.id}:${profile.role}:${segmentos}:${estados}`;
 }
 
 export function useClientes(
@@ -73,7 +73,7 @@ export function useClientes(
         let query = supabase
           .from('clientes')
           .select(
-            'id,codigo_cliente,empresa,razao_social,nome_fantasia,cnpj,segmento,cidade,estado,status,comprou_ultimos_12_meses,endereco,latitude,longitude,telefone,created_at,updated_at'
+            'id,codigo_cliente,empresa,razao_social,nome_fantasia,cnpj,segmento,cidade,estado,status,comprou_ultimos_12_meses,endereco,latitude,longitude,telefone,created_at'
           )
           .order('empresa', { ascending: true })
           .range(inicio, inicio + tamanhoPagina - 1);
