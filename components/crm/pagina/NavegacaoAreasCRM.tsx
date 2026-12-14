@@ -5,39 +5,32 @@ import type { AreaCRM, AreaNavegacaoCRM } from '../../../types/crmNavegacao';
 const areasCRM: AreaNavegacaoCRM[] = [
   {
     id: 'funil',
-    titulo: 'Funil comercial',
-    descricao: 'Metas e realizado'
+    titulo: 'Funil comercial'
   },
   {
     id: 'orcamentos',
-    titulo: 'Orçamentos',
-    descricao: 'Abertos'
+    titulo: 'Orçamentos'
   },
   {
     id: 'clientes',
-    titulo: 'Clientes',
-    descricao: 'Filtros e cadastro'
+    titulo: 'Clientes'
   },
   {
     id: 'mapa',
-    titulo: 'Mapa',
-    descricao: 'Localização'
+    titulo: 'Mapa'
   },
   {
     id: 'assistencia',
-    titulo: 'Ass. Técnica',
-    descricao: 'Equipamentos'
+    titulo: 'Ass. Técnica'
   },
   {
     id: 'administracao',
     titulo: 'Administração',
-    descricao: 'Usuários',
     adminOnly: true
   },
   {
     id: 'auditoria',
     titulo: 'Auditoria',
-    descricao: 'Registros',
     adminOnly: true
   }
 ];
@@ -70,17 +63,14 @@ export default function NavegacaoAreasCRM({
               type="button"
               onClick={() => onChange(area.id)}
               aria-current={ativa ? 'page' : undefined}
-              className={`h-[58px] rounded-2xl border px-4 py-2 text-left transition focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
+              className={`flex h-[58px] items-center justify-center rounded-2xl border px-4 py-2 text-center transition focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
                 ativa
                   ? 'border-[#c58a2a] bg-[#fff7e8] text-slate-950 shadow-sm'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
-              <span className="block text-sm font-extrabold leading-tight">
+              <span className="text-sm font-extrabold leading-tight">
                 {area.titulo}
-              </span>
-              <span className="mt-1 block text-xs font-medium leading-tight text-slate-500">
-                {area.descricao}
               </span>
             </button>
           );

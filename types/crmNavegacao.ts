@@ -24,6 +24,5 @@ export type AreaCRM =
 export type AreaNavegacaoCRM = {
   id: AreaCRM;
   titulo: string;
-  descricao: string;
   adminOnly?: boolean;
 };
