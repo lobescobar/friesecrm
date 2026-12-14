@@ -539,13 +539,23 @@ function CRMContent() {
 
             {areaAtiva === 'assistencia' ? (
               <section className="crm-card rounded-3xl p-6">
-                <div className="border-b border-slate-200 pb-4">
-                  <h2 className="text-xl font-extrabold text-slate-950">
-                    Assistência técnica
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Equipamentos e atendimentos técnicos dos clientes.
-                  </p>
+                <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-xl font-extrabold text-slate-950">
+                      Assistência técnica
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Equipamentos e atendimentos técnicos dos clientes.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => setAreaAtiva('clientes')}
+                    className="self-start sm:self-auto"
+                  >
+                    Abrir chamado
+                  </Button>
                 </div>
                 <div
                   className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center text-sm font-medium text-slate-500"
