@@ -56,6 +56,47 @@ export interface EquipamentoCliente {
   updated_at?: string | null;
 }
 
+export type TipoChamadoAssistencia =
+  | 'afericao_fabricacao'
+  | 'problema_peca_friese'
+  | 'treinamento_operacional'
+  | 'apoio_linha_cliente'
+  | 'monitoramento_peca_teste';
+
+export type StatusChamadoAssistencia =
+  | 'aberto'
+  | 'em_andamento'
+  | 'aguardando_cliente'
+  | 'concluido';
+
+export interface ChamadoAssistenciaTecnica {
+  id: string;
+  cliente_id: string;
+  tipo: TipoChamadoAssistencia;
+  status: StatusChamadoAssistencia;
+  titulo: string;
+  solicitante_id: string;
+  solicitante_email: string;
+  responsavel_email?: string | null;
+  data_prevista?: string | null;
+  orcamento_numero?: string | null;
+  item_numero?: string | null;
+  dados: Record<string, string | boolean>;
+  conclusao: Record<string, string | boolean>;
+  observacoes?: string | null;
+  concluido_em?: string | null;
+  concluido_por?: string | null;
+  concluido_por_email?: string | null;
+  confirmacao_vendas_enviada_em?: string | null;
+  created_at: string;
+  updated_at: string;
+  clientes?: {
+    empresa: string;
+    nome_fantasia?: string | null;
+    codigo_cliente?: string | null;
+  } | null;
+}
+
 export interface Ordenacao {
   coluna: keyof Cliente | 'cliente_nome';
   direcao: 'asc' | 'desc';

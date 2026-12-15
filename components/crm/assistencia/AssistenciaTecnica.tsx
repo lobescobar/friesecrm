@@ -1,0 +1,493 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useChamadosAssistencia } from '../../../hooks/useChamadosAssistencia';
+import type {
+  ChamadoAssistenciaTecnica,
+  Cliente,
+  StatusChamadoAssistencia,
+  TipoChamadoAssistencia
+} from '../../../types';
+import {
+  STATUS_CHAMADO,
+  TIPOS_CHAMADO,
+  CampoChamado,
+  obterRotuloStatus,
+  obterTipoChamado
+} from '../../../utils/assistenciaTecnica';
+import Button from '../../ui/Button';
+import EmptyState from '../../ui/EmptyState';
+import LoadingSpinner from '../../ui/LoadingSpinner';
+import Modal from '../../ui/Modal';
+
+type Props = {
+  clientes: Cliente[];
+  usuarioId: string;
+  usuarioEmail: string;
+};
+
+type Formulario = {
+  cliente_id: string;
+  tipo: TipoChamadoAssistencia;
+  status: StatusChamadoAssistencia;
+  titulo: string;
+  responsavel_email: string;
+  data_prevista: string;
+  orcamento_numero: string;
+  item_numero: string;
+  dados: Record<string, string | boolean>;
+  conclusao: Record<string, string | boolean>;
+  observacoes: string;
+};
+
+const formularioVazio: Formulario = {
+  cliente_id: '',
+  tipo: 'afericao_fabricacao',
+  status: 'aberto',
+  titulo: '',
+  responsavel_email: '',
+  data_prevista: '',
+  orcamento_numero: '',
+  item_numero: '',
+  dados: {},
+  conclusao: {},
+  observacoes: ''
+};
+
+function converterIsoParaLocal(valor?: string | null) {
+  if (!valor) return '';
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return '';
+
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  })
+    .format(data)
+    .replace(' ', 'T');
+}
+
+function formatarDataHora(valor?: string | null) {
+  if (!valor) return 'Sem prazo';
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return valor;
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    dateStyle: 'short',
+    timeStyle: 'short'
+  }).format(data);
+}
+
+function montarFormulario(chamado: ChamadoAssistenciaTecnica): Formulario {
+  return {
+    cliente_id: chamado.cliente_id,
+    tipo: chamado.tipo,
+    status: chamado.status,
+    titulo: chamado.titulo,
+    responsavel_email: chamado.responsavel_email || '',
+    data_prevista: converterIsoParaLocal(chamado.data_prevista),
+    orcamento_numero: chamado.orcamento_numero || '',
+    item_numero: chamado.item_numero || '',
+    dados: chamado.dados || {},
+    conclusao: chamado.conclusao || {},
+    observacoes: chamado.observacoes || ''
+  };
+}
+
+function CampoFormulario({
+  campo,
+  valor,
+  desabilitado,
+  onChange
+}: {
+  campo: CampoChamado;
+  valor: string | boolean | undefined;
+  desabilitado?: boolean;
+  onChange: (valor: string) => void;
+}) {
+  const classe =
+    'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100';
+
+  return (
+    <label className={campo.tipo === 'textarea' ? 'block sm:col-span-2' : 'block'}>
+      <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+        {campo.rotulo}{campo.obrigatorio ? ' *' : ''}
+      </span>
+      {campo.tipo === 'textarea' ? (
+        <textarea
+          rows={3}
+          value={String(valor || '')}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={campo.placeholder}
+          disabled={desabilitado}
+          className={`${classe} resize-y`}
+        />
+      ) : campo.tipo === 'select' ? (
+        <select
+          value={String(valor || '')}
+          onChange={(event) => onChange(event.target.value)}
+          disabled={desabilitado}
+          className={classe}
+        >
+          <option value="">Selecione</option>
+          {campo.opcoes?.map((opcao) => (
+            <option key={opcao.valor} value={opcao.valor}>
+              {opcao.rotulo}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          type={campo.tipo || 'text'}
+          value={String(valor || '')}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={campo.placeholder}
+          disabled={desabilitado}
+          className={classe}
+        />
+      )}
+    </label>
+  );
+}
+
+function clienteDoChamado(chamado: ChamadoAssistenciaTecnica) {
+  return chamado.clientes?.nome_fantasia || chamado.clientes?.empresa || 'Cliente';
+}
+
+function classesStatus(status: StatusChamadoAssistencia) {
+  if (status === 'concluido') return 'border-green-200 bg-green-50 text-green-800';
+  if (status === 'em_andamento') return 'border-blue-200 bg-blue-50 text-blue-800';
+  if (status === 'aguardando_cliente') return 'border-amber-200 bg-amber-50 text-amber-900';
+  return 'border-slate-200 bg-slate-100 text-slate-700';
+}
+
+export default function AssistenciaTecnica({
+  clientes,
+  usuarioId,
+  usuarioEmail
+}: Props) {
+  const { chamados, carregando, salvando, erro, criar, atualizar, concluir } =
+    useChamadosAssistencia(usuarioId, usuarioEmail);
+  const [modalAberto, setModalAberto] = useState(false);
+  const [chamadoSelecionado, setChamadoSelecionado] =
+    useState<ChamadoAssistenciaTecnica | null>(null);
+  const [formulario, setFormulario] = useState<Formulario>(formularioVazio);
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [filtroStatus, setFiltroStatus] = useState('ativos');
+  const [filtroTipo, setFiltroTipo] = useState('todos');
+  const [busca, setBusca] = useState('');
+
+  const tipoAtual = obterTipoChamado(formulario.tipo);
+  const somenteLeitura = chamadoSelecionado?.status === 'concluido';
+
+  const clientesOrdenados = useMemo(
+    () =>
+      [...clientes].sort((a, b) =>
+        (a.nome_fantasia || a.empresa).localeCompare(
+          b.nome_fantasia || b.empresa,
+          'pt-BR'
+        )
+      ),
+    [clientes]
+  );
+
+  const chamadosFiltrados = useMemo(() => {
+    const termo = busca.trim().toLocaleLowerCase('pt-BR');
+    return chamados.filter((chamado) => {
+      if (filtroStatus === 'ativos' && chamado.status === 'concluido') return false;
+      if (filtroStatus !== 'ativos' && filtroStatus !== 'todos' && chamado.status !== filtroStatus) return false;
+      if (filtroTipo !== 'todos' && chamado.tipo !== filtroTipo) return false;
+      if (!termo) return true;
+
+      return [
+        chamado.titulo,
+        clienteDoChamado(chamado),
+        chamado.orcamento_numero,
+        chamado.responsavel_email
+      ].some((valor) => valor?.toLocaleLowerCase('pt-BR').includes(termo));
+    });
+  }, [busca, chamados, filtroStatus, filtroTipo]);
+
+  const abrirNovo = () => {
+    setChamadoSelecionado(null);
+    setFormulario(formularioVazio);
+    setMensagem(null);
+    setModalAberto(true);
+  };
+
+  const abrirExistente = (chamado: ChamadoAssistenciaTecnica) => {
+    setChamadoSelecionado(chamado);
+    setFormulario(montarFormulario(chamado));
+    setMensagem(null);
+    setModalAberto(true);
+  };
+
+  const alterarDados = (chave: string, valor: string) => {
+    setFormulario((atual) => ({
+      ...atual,
+      dados: { ...atual.dados, [chave]: valor }
+    }));
+  };
+
+  const alterarConclusao = (chave: string, valor: string) => {
+    setFormulario((atual) => ({
+      ...atual,
+      conclusao: { ...atual.conclusao, [chave]: valor }
+    }));
+  };
+
+  const validar = (conclusao = false) => {
+    if (!formulario.cliente_id) return 'Selecione o cliente.';
+    if (formulario.titulo.trim().length < 3) return 'Informe um título para o chamado.';
+
+    const campos = conclusao ? tipoAtual.camposConclusao : tipoAtual.campos;
+    const valores = conclusao ? formulario.conclusao : formulario.dados;
+
+    if (
+      !conclusao &&
+      formulario.tipo === 'afericao_fabricacao' &&
+      (!formulario.orcamento_numero.trim() || !formulario.item_numero.trim())
+    ) {
+      return 'Informe o orçamento e o item.';
+    }
+
+    if (
+      !conclusao &&
+      formulario.tipo === 'afericao_fabricacao' &&
+      !formulario.data_prevista
+    ) {
+      return 'Informe a data prevista para a coleta.';
+    }
+
+    const ausente = campos.find(
+      (campo) => campo.obrigatorio && !String(valores[campo.chave] || '').trim()
+    );
+
+    if (ausente) return `Preencha o campo ${ausente.rotulo}.`;
+    if (
+      conclusao &&
+      formulario.tipo === 'problema_peca_friese' &&
+      formulario.conclusao.reposicao_garantia === 'sim' &&
+      (!String(formulario.conclusao.responsavel_pendencia || '').trim() ||
+        !String(formulario.conclusao.prazo_pendencia || '').trim())
+    ) {
+      return 'Informe o responsável e o prazo da reposição ou garantia.';
+    }
+    if (formulario.responsavel_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formulario.responsavel_email)) {
+      return 'Informe um e-mail válido para o responsável.';
+    }
+    return null;
+  };
+
+  const montarDados = () => ({
+    cliente_id: formulario.cliente_id,
+    tipo: formulario.tipo,
+    status: formulario.status,
+    titulo: formulario.titulo.trim(),
+    responsavel_email: formulario.responsavel_email.trim().toLowerCase() || null,
+    data_prevista: formulario.data_prevista
+      ? new Date(formulario.data_prevista).toISOString()
+      : null,
+    orcamento_numero: formulario.orcamento_numero.trim() || null,
+    item_numero: formulario.item_numero.trim() || null,
+    dados: formulario.dados,
+    conclusao: formulario.conclusao,
+    observacoes: formulario.observacoes.trim() || null
+  });
+
+  const salvar = async () => {
+    const erroValidacao = validar();
+    if (erroValidacao) {
+      setMensagem(erroValidacao);
+      return;
+    }
+
+    const resultado = chamadoSelecionado
+      ? await atualizar(chamadoSelecionado.id, montarDados())
+      : await criar(montarDados());
+
+    if (resultado) {
+      setModalAberto(false);
+      setMensagem(null);
+    }
+  };
+
+  const concluirChamado = async () => {
+    if (!chamadoSelecionado) return;
+    const erroValidacao = validar(true);
+    if (erroValidacao) {
+      setMensagem(erroValidacao);
+      return;
+    }
+
+    const resultado = await concluir(chamadoSelecionado, montarDados());
+    if (resultado.chamado) {
+      setMensagem(resultado.aviso || 'Chamado concluído e Vendas foi notificada.');
+      setChamadoSelecionado(resultado.chamado);
+      setFormulario(montarFormulario(resultado.chamado));
+      if (!resultado.aviso) setModalAberto(false);
+    }
+  };
+
+  return (
+    <section className="crm-card rounded-3xl p-5 sm:p-6">
+      <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h2 className="text-xl font-extrabold text-slate-950">Assistência técnica</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Ocorrências técnicas e de Engenharia vinculadas aos clientes.
+          </p>
+        </div>
+        <Button onClick={abrirNovo} disabled={!clientes.length || !usuarioId}>
+          Abrir chamado
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 py-4 md:grid-cols-[minmax(220px,1fr)_240px_220px]">
+        <label>
+          <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Buscar</span>
+          <input
+            value={busca}
+            onChange={(event) => setBusca(event.target.value)}
+            placeholder="Cliente, chamado ou orçamento"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </label>
+        <label>
+          <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Tipo</span>
+          <select value={filtroTipo} onChange={(event) => setFiltroTipo(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="todos">Todos os tipos</option>
+            {TIPOS_CHAMADO.map((tipo) => <option key={tipo.valor} value={tipo.valor}>{tipo.rotulo}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Status</span>
+          <select value={filtroStatus} onChange={(event) => setFiltroStatus(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="ativos">Em aberto</option>
+            <option value="todos">Todos</option>
+            {STATUS_CHAMADO.map((status) => <option key={status.valor} value={status.valor}>{status.rotulo}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {erro ? <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</p> : null}
+
+      {carregando ? (
+        <div className="flex min-h-52 items-center justify-center"><LoadingSpinner /></div>
+      ) : chamadosFiltrados.length === 0 ? (
+        <EmptyState title="Nenhum chamado encontrado" description="Abra uma ocorrência técnica ou ajuste os filtros." icon={null} action={<Button onClick={abrirNovo}>Abrir chamado</Button>} />
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-slate-200">
+          <div className="hidden grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_180px_160px_110px] gap-4 bg-slate-50 px-4 py-3 text-xs font-bold uppercase text-slate-500 lg:grid">
+            <span>Chamado</span><span>Cliente</span><span>Responsável</span><span>Prazo</span><span>Status</span>
+          </div>
+          {chamadosFiltrados.map((chamado) => (
+            <button
+              key={chamado.id}
+              type="button"
+              onClick={() => abrirExistente(chamado)}
+              className="grid w-full grid-cols-1 gap-2 border-t border-slate-100 px-4 py-4 text-left transition first:border-t-0 hover:bg-slate-50 lg:grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_180px_160px_110px] lg:items-center lg:gap-4"
+            >
+              <span><strong className="block text-sm text-slate-950">{chamado.titulo}</strong><small className="text-slate-500">{obterTipoChamado(chamado.tipo).rotulo}</small></span>
+              <span className="text-sm text-slate-700">{clienteDoChamado(chamado)}</span>
+              <span className="truncate text-sm text-slate-600">{chamado.responsavel_email || 'Não atribuído'}</span>
+              <span className="text-sm text-slate-600">{formatarDataHora(chamado.data_prevista)}</span>
+              <span className={`w-fit rounded-full border px-2 py-1 text-xs font-bold ${classesStatus(chamado.status)}`}>{obterRotuloStatus(chamado.status)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {modalAberto ? (
+        <Modal
+          title={chamadoSelecionado ? formulario.titulo : 'Abrir chamado técnico'}
+          subtitle={tipoAtual.resumo}
+          onClose={() => setModalAberto(false)}
+          bloquearFechamento={salvando}
+          footer={
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => setModalAberto(false)} disabled={salvando}>Fechar</Button>
+              {!somenteLeitura ? <Button onClick={salvar} loading={salvando} loadingText="Salvando...">Salvar chamado</Button> : null}
+              {chamadoSelecionado && !somenteLeitura ? <Button variant="success" onClick={concluirChamado} loading={salvando} loadingText="Concluindo...">Concluir chamado</Button> : null}
+            </div>
+          }
+        >
+          <div className="space-y-6">
+            {mensagem ? <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{mensagem}</p> : null}
+
+            <section>
+              <h3 className="mb-3 text-sm font-extrabold uppercase text-slate-700">Identificação</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Cliente *</span>
+                  <select value={formulario.cliente_id} onChange={(event) => setFormulario((atual) => ({ ...atual, cliente_id: event.target.value }))} disabled={Boolean(chamadoSelecionado) || somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
+                    <option value="">Selecione o cliente</option>
+                    {clientesOrdenados.map((cliente) => <option key={cliente.id} value={cliente.id}>{cliente.nome_fantasia || cliente.empresa}{cliente.codigo_cliente ? ` · ${cliente.codigo_cliente}` : ''}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Tipo de ocorrência *</span>
+                  <select value={formulario.tipo} onChange={(event) => setFormulario((atual) => ({ ...atual, tipo: event.target.value as TipoChamadoAssistencia, dados: {}, conclusao: {} }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
+                    {TIPOS_CHAMADO.map((tipo) => <option key={tipo.valor} value={tipo.valor}>{tipo.rotulo}</option>)}
+                  </select>
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Título *</span>
+                  <input value={formulario.titulo} onChange={(event) => setFormulario((atual) => ({ ...atual, titulo: event.target.value }))} disabled={somenteLeitura} maxLength={180} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" placeholder="Resumo objetivo da ocorrência" />
+                </label>
+                {chamadoSelecionado ? (
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Status</span>
+                    <select value={formulario.status} onChange={(event) => setFormulario((atual) => ({ ...atual, status: event.target.value as StatusChamadoAssistencia }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
+                      {STATUS_CHAMADO.filter((status) => status.valor !== 'concluido').map((status) => <option key={status.valor} value={status.valor}>{status.rotulo}</option>)}
+                      {somenteLeitura ? <option value="concluido">Concluído</option> : null}
+                    </select>
+                  </label>
+                ) : null}
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Responsável</span>
+                  <input type="email" value={formulario.responsavel_email} onChange={(event) => setFormulario((atual) => ({ ...atual, responsavel_email: event.target.value }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" placeholder="engenharia@friese.com.br" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Data prevista</span>
+                  <input type="datetime-local" value={formulario.data_prevista} onChange={(event) => setFormulario((atual) => ({ ...atual, data_prevista: event.target.value }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" />
+                </label>
+              </div>
+            </section>
+
+            <section>
+              <h3 className="mb-3 text-sm font-extrabold uppercase text-slate-700">O que registrar</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {formulario.tipo === 'afericao_fabricacao' ? <>
+                  <CampoFormulario campo={{ chave: 'orcamento_numero', rotulo: 'Orçamento', obrigatorio: true }} valor={formulario.orcamento_numero} desabilitado={somenteLeitura} onChange={(valor) => setFormulario((atual) => ({ ...atual, orcamento_numero: valor }))} />
+                  <CampoFormulario campo={{ chave: 'item_numero', rotulo: 'Item', obrigatorio: true }} valor={formulario.item_numero} desabilitado={somenteLeitura} onChange={(valor) => setFormulario((atual) => ({ ...atual, item_numero: valor }))} />
+                </> : null}
+                {tipoAtual.campos.map((campo) => <CampoFormulario key={campo.chave} campo={campo} valor={formulario.dados[campo.chave]} desabilitado={somenteLeitura} onChange={(valor) => alterarDados(campo.chave, valor)} />)}
+                <label className="block sm:col-span-2">
+                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Observações</span>
+                  <textarea rows={3} value={formulario.observacoes} onChange={(event) => setFormulario((atual) => ({ ...atual, observacoes: event.target.value }))} disabled={somenteLeitura} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" />
+                </label>
+              </div>
+            </section>
+
+            {chamadoSelecionado ? (
+              <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <h3 className="mb-1 text-sm font-extrabold uppercase text-slate-700">Conclusão da ocorrência</h3>
+                <p className="mb-3 text-sm text-slate-500">Preencha os resultados antes de concluir. Vendas receberá a confirmação por e-mail.</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {tipoAtual.camposConclusao.map((campo) => <CampoFormulario key={campo.chave} campo={campo} valor={formulario.conclusao[campo.chave]} desabilitado={somenteLeitura} onChange={(valor) => alterarConclusao(campo.chave, valor)} />)}
+                </div>
+                {somenteLeitura ? <p className="mt-4 text-sm font-semibold text-green-700">Concluído em {formatarDataHora(chamadoSelecionado.concluido_em)} por {chamadoSelecionado.concluido_por_email || 'usuário do CRM'}.</p> : null}
+              </section>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
+    </section>
+  );
+}
