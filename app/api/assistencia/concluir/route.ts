@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     const { data: chamado, error: erroChamado } = await supabase
       .from('chamados_assistencia_tecnica')
       .select(`
-        id, tipo, status, titulo, solicitante_email, responsavel_email,
+        id, numero_chamado, tipo, status, titulo, solicitante_email, responsavel_email,
         orcamento_numero, item_numero, conclusao,
         confirmacao_vendas_enviada_em,
         clientes!inner(empresa, nome_fantasia, codigo_cliente)
@@ -112,7 +112,8 @@ export async function POST(request: NextRequest) {
       '',
       `Cliente: ${cliente}`,
       `Ocorrência: ${tipo.rotulo}`,
-      `Chamado: ${chamado.titulo}`,
+      `Chamado: ${chamado.numero_chamado}`,
+      `Descrição: ${chamado.titulo}`,
       referencia,
       chamado.responsavel_email
         ? `Responsável: ${chamado.responsavel_email}`
@@ -130,7 +131,7 @@ export async function POST(request: NextRequest) {
 
     await enviarEmailMicrosoft365({
       destinatarios: [chamado.solicitante_email],
-      assunto: `Chamado técnico concluído - ${cliente} - ${chamado.titulo}`,
+      assunto: `${chamado.numero_chamado} concluído - ${cliente}`,
       corpo: corpoEmail,
       nomeRemetente: 'CRM Friese'
     });

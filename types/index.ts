@@ -71,6 +71,7 @@ export type StatusChamadoAssistencia =
 
 export interface ChamadoAssistenciaTecnica {
   id: string;
+  numero_chamado: string;
   cliente_id: string;
   tipo: TipoChamadoAssistencia;
   status: StatusChamadoAssistencia;

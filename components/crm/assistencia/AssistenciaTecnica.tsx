@@ -253,6 +253,7 @@ export default function AssistenciaTecnica({
       if (!termo) return true;
 
       return [
+        chamado.numero_chamado,
         chamado.titulo,
         clienteDoChamado(chamado),
         chamado.orcamento_numero,
@@ -308,18 +309,7 @@ export default function AssistenciaTecnica({
 
   const validar = (conclusao = false) => {
     if (!formulario.cliente_id) return 'Selecione o cliente.';
-    if (formulario.titulo.trim().length < 3) return 'Informe um título para o chamado.';
-
-    const campos = conclusao ? tipoAtual.camposConclusao : tipoAtual.campos;
-    const valores = conclusao ? formulario.conclusao : formulario.dados;
-
-    if (
-      !conclusao &&
-      formulario.tipo === 'afericao_fabricacao' &&
-      (!formulario.orcamento_numero.trim() || !formulario.item_numero.trim())
-    ) {
-      return 'Informe o orçamento e o item.';
-    }
+    if (formulario.titulo.trim().length < 3) return 'Informe uma descrição para o chamado.';
 
     if (
       !conclusao &&
@@ -329,11 +319,15 @@ export default function AssistenciaTecnica({
       return 'Informe a data prevista para a coleta.';
     }
 
-    const ausente = campos.find(
-      (campo) => campo.obrigatorio && !String(valores[campo.chave] || '').trim()
-    );
+    if (conclusao) {
+      const ausente = tipoAtual.camposConclusao.find(
+        (campo) =>
+          campo.obrigatorio &&
+          !String(formulario.conclusao[campo.chave] || '').trim()
+      );
 
-    if (ausente) return `Preencha o campo ${ausente.rotulo}.`;
+      if (ausente) return `Preencha o campo ${ausente.rotulo}.`;
+    }
     if (
       conclusao &&
       formulario.tipo === 'problema_peca_friese' &&
@@ -458,7 +452,11 @@ export default function AssistenciaTecnica({
               onClick={() => abrirExistente(chamado)}
               className="grid w-full grid-cols-1 gap-2 border-t border-slate-100 px-4 py-4 text-left transition first:border-t-0 hover:bg-slate-50 lg:grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_180px_160px_110px] lg:items-center lg:gap-4"
             >
-              <span><strong className="block text-sm text-slate-950">{chamado.titulo}</strong><small className="text-slate-500">{obterTipoChamado(chamado.tipo).rotulo}</small></span>
+              <span>
+                <strong className="block text-sm text-slate-950">{chamado.numero_chamado}</strong>
+                <span className="block truncate text-sm text-slate-700">{chamado.titulo}</span>
+                <small className="text-slate-500">{obterTipoChamado(chamado.tipo).rotulo}</small>
+              </span>
               <span className="text-sm text-slate-700">{clienteDoChamado(chamado)}</span>
               <span className="truncate text-sm text-slate-600">{chamado.responsavel_email || 'Não atribuído'}</span>
               <span className="text-sm text-slate-600">{formatarDataHora(chamado.data_prevista)}</span>
@@ -470,7 +468,7 @@ export default function AssistenciaTecnica({
 
       {modalAberto ? (
         <Modal
-          title={chamadoSelecionado ? formulario.titulo : 'Abrir chamado técnico'}
+          title={chamadoSelecionado ? `Chamado ${chamadoSelecionado.numero_chamado}` : 'Abrir chamado técnico'}
           subtitle={tipoAtual.resumo}
           onClose={() => setModalAberto(false)}
           bloquearFechamento={salvando}
@@ -582,8 +580,8 @@ export default function AssistenciaTecnica({
                   </select>
                 </label>
                 <label className="block sm:col-span-2">
-                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Título *</span>
-                  <input value={formulario.titulo} onChange={(event) => setFormulario((atual) => ({ ...atual, titulo: event.target.value }))} disabled={somenteLeitura} maxLength={180} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" placeholder="Resumo objetivo da ocorrência" />
+                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Descrição *</span>
+                  <input value={formulario.titulo} onChange={(event) => setFormulario((atual) => ({ ...atual, titulo: event.target.value }))} disabled={somenteLeitura} maxLength={180} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" placeholder="Descreva a ocorrência" />
                 </label>
                 {chamadoSelecionado ? (
                   <label className="block">
@@ -613,21 +611,6 @@ export default function AssistenciaTecnica({
                 <label className="block">
                   <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Data prevista</span>
                   <input type="datetime-local" value={formulario.data_prevista} onChange={(event) => setFormulario((atual) => ({ ...atual, data_prevista: event.target.value }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" />
-                </label>
-              </div>
-            </section>
-
-            <section>
-              <h3 className="mb-3 text-sm font-extrabold uppercase text-slate-700">O que registrar</h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {formulario.tipo === 'afericao_fabricacao' ? <>
-                  <CampoFormulario campo={{ chave: 'orcamento_numero', rotulo: 'Orçamento', obrigatorio: true }} valor={formulario.orcamento_numero} desabilitado={somenteLeitura} onChange={(valor) => setFormulario((atual) => ({ ...atual, orcamento_numero: valor }))} />
-                  <CampoFormulario campo={{ chave: 'item_numero', rotulo: 'Item', obrigatorio: true }} valor={formulario.item_numero} desabilitado={somenteLeitura} onChange={(valor) => setFormulario((atual) => ({ ...atual, item_numero: valor }))} />
-                </> : null}
-                {tipoAtual.campos.map((campo) => <CampoFormulario key={campo.chave} campo={campo} valor={formulario.dados[campo.chave]} desabilitado={somenteLeitura} onChange={(valor) => alterarDados(campo.chave, valor)} />)}
-                <label className="block sm:col-span-2">
-                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Observações</span>
-                  <textarea rows={3} value={formulario.observacoes} onChange={(event) => setFormulario((atual) => ({ ...atual, observacoes: event.target.value }))} disabled={somenteLeitura} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" />
                 </label>
               </div>
             </section>
