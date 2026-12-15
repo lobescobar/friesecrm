@@ -15,6 +15,7 @@ import {
   obterRotuloStatus,
   obterTipoChamado
 } from '../../../utils/assistenciaTecnica';
+import { normalizarTexto, somenteNumeros } from '../../../utils/formatters';
 import Button from '../../ui/Button';
 import EmptyState from '../../ui/EmptyState';
 import LoadingSpinner from '../../ui/LoadingSpinner';
@@ -181,6 +182,8 @@ export default function AssistenciaTecnica({
   const [filtroStatus, setFiltroStatus] = useState('ativos');
   const [filtroTipo, setFiltroTipo] = useState('todos');
   const [busca, setBusca] = useState('');
+  const [buscaClienteNome, setBuscaClienteNome] = useState('');
+  const [buscaClienteCodigo, setBuscaClienteCodigo] = useState('');
 
   const tipoAtual = obterTipoChamado(formulario.tipo);
   const somenteLeitura = chamadoSelecionado?.status === 'concluido';
@@ -195,6 +198,51 @@ export default function AssistenciaTecnica({
       ),
     [clientes]
   );
+
+  const clienteSelecionadoFormulario = useMemo(
+    () =>
+      clientes.find((cliente) => cliente.id === formulario.cliente_id) || null,
+    [clientes, formulario.cliente_id]
+  );
+
+  const clientesEncontrados = useMemo(() => {
+    const buscaTexto = normalizarTexto(buscaClienteNome);
+    const buscaTextoNumeros = somenteNumeros(buscaClienteNome);
+    const buscaCodigoNormalizada = normalizarTexto(buscaClienteCodigo);
+
+    if (!buscaTexto && !buscaCodigoNormalizada) {
+      return [];
+    }
+
+    return clientesOrdenados.filter((cliente) => {
+      const cnpjNumeros = somenteNumeros(cliente.cnpj);
+      const camposBusca = [
+        cliente.empresa,
+        cliente.razao_social,
+        cliente.nome_fantasia,
+        cliente.cnpj,
+        cliente.codigo_cliente,
+        cliente.cidade,
+        cliente.estado
+      ]
+        .map(normalizarTexto)
+        .join(' ');
+
+      const passaNome =
+        !buscaTexto ||
+        camposBusca.includes(buscaTexto) ||
+        (!!buscaTextoNumeros && cnpjNumeros.includes(buscaTextoNumeros));
+      const passaCodigo =
+        !buscaCodigoNormalizada ||
+        normalizarTexto(cliente.codigo_cliente).includes(buscaCodigoNormalizada);
+
+      return passaNome && passaCodigo;
+    });
+  }, [
+    buscaClienteCodigo,
+    buscaClienteNome,
+    clientesOrdenados
+  ]);
 
   const chamadosFiltrados = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase('pt-BR');
@@ -216,6 +264,8 @@ export default function AssistenciaTecnica({
   const abrirNovo = () => {
     setChamadoSelecionado(null);
     setFormulario(formularioVazio);
+    setBuscaClienteNome('');
+    setBuscaClienteCodigo('');
     setMensagem(null);
     setModalAberto(true);
   };
@@ -223,8 +273,23 @@ export default function AssistenciaTecnica({
   const abrirExistente = (chamado: ChamadoAssistenciaTecnica) => {
     setChamadoSelecionado(chamado);
     setFormulario(montarFormulario(chamado));
+    setBuscaClienteNome('');
+    setBuscaClienteCodigo('');
     setMensagem(null);
     setModalAberto(true);
+  };
+
+  const selecionarCliente = (cliente: Cliente) => {
+    setFormulario((atual) => ({ ...atual, cliente_id: cliente.id }));
+    setBuscaClienteNome('');
+    setBuscaClienteCodigo('');
+    setMensagem(null);
+  };
+
+  const alterarClienteSelecionado = () => {
+    setFormulario((atual) => ({ ...atual, cliente_id: '' }));
+    setBuscaClienteNome('');
+    setBuscaClienteCodigo('');
   };
 
   const alterarDados = (chave: string, valor: string) => {
@@ -423,13 +488,93 @@ export default function AssistenciaTecnica({
             <section>
               <h3 className="mb-3 text-sm font-extrabold uppercase text-slate-700">Identificação</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block">
+                <div className="sm:col-span-2">
                   <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Cliente *</span>
-                  <select value={formulario.cliente_id} onChange={(event) => setFormulario((atual) => ({ ...atual, cliente_id: event.target.value }))} disabled={Boolean(chamadoSelecionado) || somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
-                    <option value="">Selecione o cliente</option>
-                    {clientesOrdenados.map((cliente) => <option key={cliente.id} value={cliente.id}>{cliente.nome_fantasia || cliente.empresa}{cliente.codigo_cliente ? ` · ${cliente.codigo_cliente}` : ''}</option>)}
-                  </select>
-                </label>
+                  {clienteSelecionadoFormulario ? (
+                    <div className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <strong className="block truncate text-sm text-slate-950">
+                          {clienteSelecionadoFormulario.nome_fantasia || clienteSelecionadoFormulario.empresa}
+                        </strong>
+                        <span className="text-xs text-slate-600">
+                          Cód. ERP: {clienteSelecionadoFormulario.codigo_cliente || 'Não informado'}
+                          {clienteSelecionadoFormulario.cidade ? ` · ${clienteSelecionadoFormulario.cidade}` : ''}
+                          {clienteSelecionadoFormulario.estado ? ` - ${clienteSelecionadoFormulario.estado}` : ''}
+                        </span>
+                      </div>
+                      {!chamadoSelecionado ? (
+                        <Button variant="secondary" onClick={alterarClienteSelecionado}>
+                          Alterar cliente
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label className="flex flex-col gap-1">
+                          <span className="crm-label">Buscar cliente</span>
+                          <input
+                            type="text"
+                            value={buscaClienteNome}
+                            onChange={(event) => setBuscaClienteNome(event.target.value)}
+                            className="crm-field rounded-xl px-3 py-2 text-sm"
+                            placeholder="Nome, fantasia, CNPJ, cidade..."
+                            autoComplete="off"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          <span className="crm-label">Cód. ERP</span>
+                          <input
+                            type="text"
+                            value={buscaClienteCodigo}
+                            onChange={(event) => setBuscaClienteCodigo(event.target.value)}
+                            className="crm-field rounded-xl px-3 py-2 text-sm"
+                            placeholder="Ex.: 000123-01"
+                            autoComplete="off"
+                          />
+                        </label>
+                      </div>
+
+                      {buscaClienteNome.trim() || buscaClienteCodigo.trim() ? (
+                        clientesEncontrados.length ? (
+                          <div className="overflow-hidden rounded-xl border border-slate-200" role="listbox" aria-label="Clientes encontrados">
+                            <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500">
+                              {clientesEncontrados.length.toLocaleString('pt-BR')} cliente(s) encontrado(s)
+                              {clientesEncontrados.length > 12 ? ' · refine a busca para ver menos resultados' : ''}
+                            </div>
+                            {clientesEncontrados.slice(0, 12).map((cliente) => (
+                              <button
+                                key={cliente.id}
+                                type="button"
+                                role="option"
+                                aria-selected="false"
+                                onClick={() => selecionarCliente(cliente)}
+                                className="flex w-full flex-col gap-1 border-t border-slate-100 px-3 py-3 text-left first:border-t-0 hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber-500 sm:flex-row sm:items-center sm:justify-between"
+                              >
+                                <span className="font-semibold text-slate-900">
+                                  {cliente.nome_fantasia || cliente.empresa}
+                                </span>
+                                <span className="text-xs text-slate-500">
+                                  {cliente.codigo_cliente || 'Sem cód. ERP'}
+                                  {cliente.cidade ? ` · ${cliente.cidade}` : ''}
+                                  {cliente.estado ? ` - ${cliente.estado}` : ''}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                            Nenhum cliente encontrado com esses critérios.
+                          </p>
+                        )
+                      ) : (
+                        <p className="text-xs text-slate-500">
+                          Digite o nome ou o código ERP para localizar o cliente.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <label className="block">
                   <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Tipo de ocorrência *</span>
                   <select value={formulario.tipo} onChange={(event) => setFormulario((atual) => ({ ...atual, tipo: event.target.value as TipoChamadoAssistencia, dados: {}, conclusao: {} }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
