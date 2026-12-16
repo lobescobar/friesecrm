@@ -104,6 +104,7 @@ function CRMContent() {
   const [orcamentoHistoricoFoco, setOrcamentoHistoricoFoco] = useState<string | null>(null);
   const [versaoOrcamentosAbertos, setVersaoOrcamentosAbertos] = useState(0);
   const [erroAberturaCliente, setErroAberturaCliente] = useState<string | null>(null);
+  const [chamadoAssistenciaFoco, setChamadoAssistenciaFoco] = useState<string | null>(null);
   const clientesIndividuaisRef = useRef(new Map<string, Cliente>());
 
   const {
@@ -369,6 +370,19 @@ function CRMContent() {
     resetarNavegacao();
   };
 
+  const abrirChamadoAssistencia = (chamadoId: string) => {
+    setChamadoAssistenciaFoco(chamadoId);
+    setClienteSelecionado(null);
+    setHistoricoInicialAberto(false);
+    setOrcamentoHistoricoFoco(null);
+    resetarNavegacao();
+    setAreaAtiva('assistencia');
+  };
+
+  const consumirChamadoAssistenciaFoco = useCallback(() => {
+    setChamadoAssistenciaFoco(null);
+  }, []);
+
   if (!clienteMontado || !navegacaoInicialCarregada || verificandoLogin) {
     return (
       <main className="min-h-screen bg-slate-100 px-4 py-8">
@@ -544,6 +558,8 @@ function CRMContent() {
                 clientes={clientes}
                 usuarioId={user?.id || ''}
                 usuarioEmail={user?.email || profile?.email || ''}
+                chamadoInicialId={chamadoAssistenciaFoco}
+                onChamadoInicialConsumido={consumirChamadoAssistenciaFoco}
               />
             ) : null}
 
@@ -577,6 +593,7 @@ function CRMContent() {
           secaoInicial={secaoParametro}
           onSecaoChange={alterarSecaoCliente}
           onOrcamentoHistoricoChange={alterarOrcamentoHistorico}
+          onAbrirChamado={abrirChamadoAssistencia}
           onClose={fecharClienteSelecionado}
           onAtualizarCliente={atualizarClienteSelecionado}
           onAdicionarContato={adicionarContato}

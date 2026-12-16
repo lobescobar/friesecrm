@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useChamadosAssistencia } from '../../../hooks/useChamadosAssistencia';
 import type {
   ChamadoAssistenciaTecnica,
@@ -25,6 +25,8 @@ type Props = {
   clientes: Cliente[];
   usuarioId: string;
   usuarioEmail: string;
+  chamadoInicialId?: string | null;
+  onChamadoInicialConsumido?: () => void;
 };
 
 type Formulario = {
@@ -170,7 +172,9 @@ function classesStatus(status: StatusChamadoAssistencia) {
 export default function AssistenciaTecnica({
   clientes,
   usuarioId,
-  usuarioEmail
+  usuarioEmail,
+  chamadoInicialId = null,
+  onChamadoInicialConsumido
 }: Props) {
   const { chamados, carregando, salvando, erro, criar, atualizar, concluir } =
     useChamadosAssistencia(usuarioId, usuarioEmail);
@@ -184,6 +188,31 @@ export default function AssistenciaTecnica({
   const [busca, setBusca] = useState('');
   const [buscaClienteNome, setBuscaClienteNome] = useState('');
   const [buscaClienteCodigo, setBuscaClienteCodigo] = useState('');
+
+  useEffect(() => {
+    if (!chamadoInicialId || carregando) return;
+
+    const timeoutId = window.setTimeout(() => {
+      const chamado = chamados.find((item) => item.id === chamadoInicialId);
+      if (chamado) {
+        setChamadoSelecionado(chamado);
+        setFormulario(montarFormulario(chamado));
+        setBuscaClienteNome('');
+        setBuscaClienteCodigo('');
+        setMensagem(null);
+        setModalAberto(true);
+      }
+
+      onChamadoInicialConsumido?.();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    carregando,
+    chamadoInicialId,
+    chamados,
+    onChamadoInicialConsumido
+  ]);
 
   const tipoAtual = obterTipoChamado(formulario.tipo);
   const somenteLeitura = chamadoSelecionado?.status === 'concluido';

@@ -23,6 +23,7 @@ type ClienteModalProps = {
   secaoInicial?: ClienteModalSecao;
   onSecaoChange?: (secao: ClienteModalSecao) => void;
   onOrcamentoHistoricoChange?: (numeroOrcamento: string | null) => void;
+  onAbrirChamado: (chamadoId: string) => void;
   onClose: () => void;
   onAtualizarCliente: (id: string, dados: Partial<Cliente>) => Promise<Cliente>;
   onAdicionarContato: (contato: {
@@ -79,6 +80,7 @@ export default function ClienteModal({
   secaoInicial,
   onSecaoChange,
   onOrcamentoHistoricoChange,
+  onAbrirChamado,
   onClose,
   onAtualizarCliente,
   onAdicionarContato,
@@ -249,6 +251,7 @@ export default function ClienteModal({
 
     return (
       <ClienteObservacoes
+        clienteId={cliente.id}
         observacoes={observacoes}
         lembreteEm={lembreteObservacoes}
         lembreteEnviadoEm={
@@ -256,6 +259,7 @@ export default function ClienteModal({
         }
         onChange={setObservacoes}
         onLembreteChange={setLembreteObservacoes}
+        onAbrirChamado={onAbrirChamado}
       />
     );
   };

@@ -1,19 +1,25 @@
 'use client';
 
+import ClienteOcorrencias from './ClienteOcorrencias';
+
 type ClienteObservacoesProps = {
+  clienteId: string;
   observacoes: string;
   lembreteEm: string;
   lembreteEnviadoEm?: string | null;
   onChange: (valor: string) => void;
   onLembreteChange: (valor: string) => void;
+  onAbrirChamado: (chamadoId: string) => void;
 };
 
 export default function ClienteObservacoes({
+  clienteId,
   observacoes,
   lembreteEm,
   lembreteEnviadoEm,
   onChange,
-  onLembreteChange
+  onLembreteChange,
+  onAbrirChamado
 }: ClienteObservacoesProps) {
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -25,6 +31,11 @@ export default function ClienteObservacoes({
           Anotações sobre visitas, negociação, pedidos ou próximos passos.
         </p>
       </div>
+
+      <ClienteOcorrencias
+        clienteId={clienteId}
+        onAbrirChamado={onAbrirChamado}
+      />
 
       <textarea
         className="h-72 w-full rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm transition focus:outline-none focus:ring-2 focus:ring-slate-900"
