@@ -120,10 +120,12 @@ export interface Ordenacao {
   direcao: 'asc' | 'desc';
 }
 
+export type PerfilUsuario = 'admin' | 'vendedor' | 'tecnica' | 'pcp';
+
 export interface Profile {
   id: string;
   email: string;
-  role: 'admin' | 'vendedor';
+  role: PerfilUsuario;
   segmentos_permitidos: string[];
   estados_permitidos: string[];
   created_at?: string | null;

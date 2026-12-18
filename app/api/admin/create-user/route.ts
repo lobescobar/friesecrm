@@ -1,10 +1,18 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import type { PerfilUsuario } from '../../../../types';
+
+const PERFIS_VALIDOS: PerfilUsuario[] = [
+  'admin',
+  'vendedor',
+  'tecnica',
+  'pcp'
+];
 
 type CreateUserBody = {
   email?: string;
   password?: string;
-  role?: 'admin' | 'vendedor';
+  role?: PerfilUsuario;
   segmentos_permitidos?: string[];
   estados_permitidos?: string[];
 };
@@ -77,9 +85,15 @@ export async function POST(request: Request) {
 
     const email = body.email?.trim().toLowerCase();
     const password = body.password;
-    const role = body.role === 'admin' ? 'admin' : 'vendedor';
+    const role = PERFIS_VALIDOS.includes(body.role as PerfilUsuario)
+      ? (body.role as PerfilUsuario)
+      : null;
 
-    if (!email || !password) {
+    if (!email || !password || !role) {
+      if (!role) {
+        return jsonError('Perfil de usuário inválido.', 400);
+      }
+
       return jsonError('E-mail e senha são obrigatórios.', 400);
     }
 

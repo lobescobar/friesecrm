@@ -32,6 +32,29 @@ const novoUsuarioInicial: NovoUsuario = {
   estados_permitidos: []
 };
 
+const PERFIS_USUARIO: Array<{
+  valor: Profile['role'];
+  rotulo: string;
+}> = [
+  { valor: 'vendedor', rotulo: 'Vendedor' },
+  { valor: 'tecnica', rotulo: 'Técnica' },
+  { valor: 'pcp', rotulo: 'PCP' },
+  { valor: 'admin', rotulo: 'Administrador' }
+];
+
+function obterRotuloPerfil(role: Profile['role']) {
+  return (
+    PERFIS_USUARIO.find((perfil) => perfil.valor === role)?.rotulo || role
+  );
+}
+
+function classesPerfil(role: Profile['role']) {
+  if (role === 'admin') return 'bg-purple-100 text-purple-700';
+  if (role === 'tecnica') return 'bg-emerald-100 text-emerald-700';
+  if (role === 'pcp') return 'bg-amber-100 text-amber-800';
+  return 'bg-blue-100 text-blue-700';
+}
+
 function alternarItem(lista: string[], item: string) {
   return lista.includes(item)
     ? lista.filter((valor) => valor !== item)
@@ -417,8 +440,11 @@ export default function GestaoUsuarios({
                   }
                   className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
                 >
-                  <option value="vendedor">Vendedor</option>
-                  <option value="admin">Administrador</option>
+                  {PERFIS_USUARIO.map((perfil) => (
+                    <option key={perfil.valor} value={perfil.valor}>
+                      {perfil.rotulo}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -497,13 +523,9 @@ export default function GestaoUsuarios({
                   <td className="px-6 py-4">{usuario.email}</td>
                   <td className="px-6 py-4">
                     <span
-                      className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
-                        usuario.role === 'admin'
-                          ? 'bg-purple-100 text-purple-700'
-                          : 'bg-blue-100 text-blue-700'
-                      }`}
+                      className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${classesPerfil(usuario.role)}`}
                     >
-                      {usuario.role}
+                      {obterRotuloPerfil(usuario.role)}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-xs text-slate-500">
@@ -606,8 +628,11 @@ export default function GestaoUsuarios({
                 }
                 className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
               >
-                <option value="vendedor">Vendedor</option>
-                <option value="admin">Administrador</option>
+                {PERFIS_USUARIO.map((perfil) => (
+                  <option key={perfil.valor} value={perfil.valor}>
+                    {perfil.rotulo}
+                  </option>
+                ))}
               </select>
             </label>
 
