@@ -594,6 +594,9 @@ function CRMContent() {
           onSecaoChange={alterarSecaoCliente}
           onOrcamentoHistoricoChange={alterarOrcamentoHistorico}
           onAbrirChamado={abrirChamadoAssistencia}
+          isAdmin={isAdmin}
+          usuarioId={user?.id || ''}
+          usuarioEmail={user?.email || profile?.email || ''}
           onClose={fecharClienteSelecionado}
           onAtualizarCliente={atualizarClienteSelecionado}
           onAdicionarContato={adicionarContato}

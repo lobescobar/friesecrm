@@ -32,6 +32,13 @@ type EquipamentoClienteLembrete = {
 type ClienteObservacaoLembrete = {
   id: string;
   observacoes: string | null;
+  observacoes_lembrete_titulo: string | null;
+  observacoes_lembrete_descricao: string | null;
+  observacoes_lembrete_equipamento: string | null;
+  observacoes_lembrete_codigo_maquina: string | null;
+  observacoes_lembrete_contato_nome: string | null;
+  observacoes_lembrete_contato_telefone: string | null;
+  observacoes_lembrete_contato_email: string | null;
   observacoes_lembrete_em: string | null;
 };
 
@@ -221,16 +228,34 @@ function montarCorpoEmailObservacao(
     cliente.empresa ||
     cliente.razao_social ||
     'Cliente não identificado';
+  const descricao =
+    lembrete.observacoes_lembrete_descricao?.trim() ||
+    lembrete.observacoes?.trim() ||
+    '-';
+  const titulo =
+    lembrete.observacoes_lembrete_titulo?.trim() || 'Lembrete de cliente';
 
   return [
     'Lembrete de cliente',
     '',
     `Cliente: ${nomeCliente}`,
+    `Título: ${titulo}`,
     `Data do lembrete: ${formatarDataHoraBrasileira(
       lembrete.observacoes_lembrete_em || ''
     )}`,
     '',
-    'Observação:',
+    'Descrição do lembrete:',
+    descricao,
+    '',
+    `Equipamento: ${lembrete.observacoes_lembrete_equipamento?.trim() || '-'}`,
+    `Cód. da máquina: ${lembrete.observacoes_lembrete_codigo_maquina?.trim() || '-'}`,
+    '',
+    'Contato:',
+    `Nome: ${lembrete.observacoes_lembrete_contato_nome?.trim() || '-'}`,
+    `Telefone: ${lembrete.observacoes_lembrete_contato_telefone?.trim() || '-'}`,
+    `E-mail: ${lembrete.observacoes_lembrete_contato_email?.trim() || '-'}`,
+    '',
+    'Histórico do cliente:',
     lembrete.observacoes?.trim() || '-',
     '',
     'Este é um lembrete automático do CRM Friese.'
@@ -544,20 +569,24 @@ export async function GET(request: NextRequest) {
       ? escolherVendedorResponsavel(cliente, vendedores)
       : null;
     const destinatario = vendedor?.email.trim().toLowerCase() || '';
-    const observacao = lembrete.observacoes?.trim() || '';
+    const descricao =
+      lembrete.observacoes_lembrete_descricao?.trim() ||
+      lembrete.observacoes?.trim() || '';
+    const titulo = lembrete.observacoes_lembrete_titulo?.trim() || '';
     const dataLembrete = lembrete.observacoes_lembrete_em || '';
 
     if (
       !cliente ||
       !validarEmail(destinatario) ||
-      !observacao ||
+      !titulo ||
+      !descricao ||
       !dataLembrete
     ) {
       const motivo = !cliente
         ? 'cliente_nao_encontrado'
         : !validarEmail(destinatario)
           ? 'vendedor_responsavel_sem_email'
-          : 'observacao_ou_data_ausente';
+          : 'titulo_descricao_ou_data_ausente';
 
       await supabase
         .from('clientes')
@@ -572,7 +601,7 @@ export async function GET(request: NextRequest) {
     try {
       await enviarEmailMicrosoft365({
         destinatarios: [destinatario],
-        assunto: 'Lembrete de cliente',
+        assunto: `Lembrete de cliente - ${titulo}`,
         corpo: montarCorpoEmailObservacao(lembrete, cliente),
         remetente: process.env.REMINDER_MAIL_SENDER?.trim() || undefined
       });

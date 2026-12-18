@@ -14,6 +14,13 @@ export interface Cliente {
   comprou_ultimos_12_meses?: boolean | null;
   endereco?: string | null;
   observacoes?: string | null;
+  observacoes_lembrete_titulo?: string | null;
+  observacoes_lembrete_descricao?: string | null;
+  observacoes_lembrete_equipamento?: string | null;
+  observacoes_lembrete_codigo_maquina?: string | null;
+  observacoes_lembrete_contato_nome?: string | null;
+  observacoes_lembrete_contato_telefone?: string | null;
+  observacoes_lembrete_contato_email?: string | null;
   observacoes_lembrete_em?: string | null;
   observacoes_lembrete_processando_em?: string | null;
   observacoes_lembrete_enviado_em?: string | null;
@@ -23,6 +30,16 @@ export interface Cliente {
   telefone?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+}
+
+export interface ClienteHistoricoOcorrencia {
+  id: string;
+  cliente_id: string;
+  descricao: string;
+  criado_por?: string | null;
+  criado_por_email?: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Contato {

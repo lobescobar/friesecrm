@@ -24,6 +24,9 @@ type ClienteModalProps = {
   onSecaoChange?: (secao: ClienteModalSecao) => void;
   onOrcamentoHistoricoChange?: (numeroOrcamento: string | null) => void;
   onAbrirChamado: (chamadoId: string) => void;
+  isAdmin: boolean;
+  usuarioId: string;
+  usuarioEmail: string;
   onClose: () => void;
   onAtualizarCliente: (id: string, dados: Partial<Cliente>) => Promise<Cliente>;
   onAdicionarContato: (contato: {
@@ -81,13 +84,36 @@ export default function ClienteModal({
   onSecaoChange,
   onOrcamentoHistoricoChange,
   onAbrirChamado,
+  isAdmin,
+  usuarioId,
+  usuarioEmail,
   onClose,
   onAtualizarCliente,
   onAdicionarContato,
   onAtualizarContato,
   onExcluirContato
 }: ClienteModalProps) {
-  const [observacoes, setObservacoes] = useState(cliente.observacoes || '');
+  const [lembreteTitulo, setLembreteTitulo] = useState(
+    cliente.observacoes_lembrete_titulo || ''
+  );
+  const [lembreteDescricao, setLembreteDescricao] = useState(
+    cliente.observacoes_lembrete_descricao || ''
+  );
+  const [lembreteEquipamento, setLembreteEquipamento] = useState(
+    cliente.observacoes_lembrete_equipamento || ''
+  );
+  const [lembreteCodigoMaquina, setLembreteCodigoMaquina] = useState(
+    cliente.observacoes_lembrete_codigo_maquina || ''
+  );
+  const [lembreteContatoNome, setLembreteContatoNome] = useState(
+    cliente.observacoes_lembrete_contato_nome || ''
+  );
+  const [lembreteContatoTelefone, setLembreteContatoTelefone] = useState(
+    cliente.observacoes_lembrete_contato_telefone || ''
+  );
+  const [lembreteContatoEmail, setLembreteContatoEmail] = useState(
+    cliente.observacoes_lembrete_contato_email || ''
+  );
   const [lembreteObservacoes, setLembreteObservacoes] = useState(
     converterIsoParaDataHoraLocal(cliente.observacoes_lembrete_em)
   );
@@ -151,9 +177,18 @@ export default function ClienteModal({
   const lembreteOriginal = converterIsoParaDataHoraLocal(
     cliente.observacoes_lembrete_em
   );
-  const lembreteAlterado = lembreteObservacoes !== lembreteOriginal;
-  const alterado =
-    observacoes !== (cliente.observacoes || '') || lembreteAlterado;
+  const lembreteDescricaoOriginal =
+    cliente.observacoes_lembrete_descricao || '';
+  const lembreteAlterado =
+    lembreteObservacoes !== lembreteOriginal ||
+    lembreteTitulo !== (cliente.observacoes_lembrete_titulo || '') ||
+    lembreteDescricao !== lembreteDescricaoOriginal ||
+    lembreteEquipamento !== (cliente.observacoes_lembrete_equipamento || '') ||
+    lembreteCodigoMaquina !== (cliente.observacoes_lembrete_codigo_maquina || '') ||
+    lembreteContatoNome !== (cliente.observacoes_lembrete_contato_nome || '') ||
+    lembreteContatoTelefone !== (cliente.observacoes_lembrete_contato_telefone || '') ||
+    lembreteContatoEmail !== (cliente.observacoes_lembrete_contato_email || '');
+  const alterado = lembreteAlterado;
 
   const contatoEnderecoPadrao = useMemo(
     () =>
@@ -180,8 +215,36 @@ export default function ClienteModal({
       return;
     }
 
-    if (lembreteObservacoes && !observacoes.trim()) {
-      setMensagem('Registre uma observação para programar o lembrete.');
+    if (lembreteObservacoes && !lembreteDescricao.trim()) {
+      setMensagem('Informe a descrição do lembrete.');
+      return;
+    }
+
+    if (lembreteObservacoes && !lembreteTitulo.trim()) {
+      setMensagem('Informe o título do lembrete.');
+      return;
+    }
+
+    const temDetalhesLembrete = [
+      lembreteTitulo,
+      lembreteDescricao,
+      lembreteEquipamento,
+      lembreteCodigoMaquina,
+      lembreteContatoNome,
+      lembreteContatoTelefone,
+      lembreteContatoEmail
+    ].some((valor) => valor.trim());
+
+    if (temDetalhesLembrete && !lembreteObservacoes) {
+      setMensagem('Informe a data e hora do lembrete.');
+      return;
+    }
+
+    if (
+      lembreteContatoEmail.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lembreteContatoEmail.trim())
+    ) {
+      setMensagem('Informe um e-mail válido para o contato.');
       return;
     }
 
@@ -190,7 +253,19 @@ export default function ClienteModal({
 
     try {
       await onAtualizarCliente(cliente.id, {
-        observacoes,
+        observacoes_lembrete_titulo: lembreteTitulo.trim() || null,
+        observacoes_lembrete_descricao:
+          lembreteDescricao.trim() || null,
+        observacoes_lembrete_equipamento:
+          lembreteEquipamento.trim() || null,
+        observacoes_lembrete_codigo_maquina:
+          lembreteCodigoMaquina.trim() || null,
+        observacoes_lembrete_contato_nome:
+          lembreteContatoNome.trim() || null,
+        observacoes_lembrete_contato_telefone:
+          lembreteContatoTelefone.trim() || null,
+        observacoes_lembrete_contato_email:
+          lembreteContatoEmail.trim().toLowerCase() || null,
         observacoes_lembrete_em: lembreteObservacoes
           ? new Date(lembreteObservacoes).toISOString()
           : null
@@ -252,12 +327,27 @@ export default function ClienteModal({
     return (
       <ClienteObservacoes
         clienteId={cliente.id}
-        observacoes={observacoes}
+        isAdmin={isAdmin}
+        usuarioId={usuarioId}
+        usuarioEmail={usuarioEmail}
+        lembreteTitulo={lembreteTitulo}
+        lembreteDescricao={lembreteDescricao}
+        lembreteEquipamento={lembreteEquipamento}
+        lembreteCodigoMaquina={lembreteCodigoMaquina}
+        lembreteContatoNome={lembreteContatoNome}
+        lembreteContatoTelefone={lembreteContatoTelefone}
+        lembreteContatoEmail={lembreteContatoEmail}
         lembreteEm={lembreteObservacoes}
         lembreteEnviadoEm={
           lembreteAlterado ? null : cliente.observacoes_lembrete_enviado_em
         }
-        onChange={setObservacoes}
+        onLembreteTituloChange={setLembreteTitulo}
+        onLembreteDescricaoChange={setLembreteDescricao}
+        onLembreteEquipamentoChange={setLembreteEquipamento}
+        onLembreteCodigoMaquinaChange={setLembreteCodigoMaquina}
+        onLembreteContatoNomeChange={setLembreteContatoNome}
+        onLembreteContatoTelefoneChange={setLembreteContatoTelefone}
+        onLembreteContatoEmailChange={setLembreteContatoEmail}
         onLembreteChange={setLembreteObservacoes}
         onAbrirChamado={onAbrirChamado}
       />
