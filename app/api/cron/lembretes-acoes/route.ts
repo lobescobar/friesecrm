@@ -34,11 +34,6 @@ type ClienteObservacaoLembrete = {
   observacoes: string | null;
   observacoes_lembrete_titulo: string | null;
   observacoes_lembrete_descricao: string | null;
-  observacoes_lembrete_equipamento: string | null;
-  observacoes_lembrete_codigo_maquina: string | null;
-  observacoes_lembrete_contato_nome: string | null;
-  observacoes_lembrete_contato_telefone: string | null;
-  observacoes_lembrete_contato_email: string | null;
   observacoes_lembrete_em: string | null;
 };
 
@@ -246,14 +241,6 @@ function montarCorpoEmailObservacao(
     '',
     'Descrição do lembrete:',
     descricao,
-    '',
-    `Equipamento: ${lembrete.observacoes_lembrete_equipamento?.trim() || '-'}`,
-    `Cód. da máquina: ${lembrete.observacoes_lembrete_codigo_maquina?.trim() || '-'}`,
-    '',
-    'Contato:',
-    `Nome: ${lembrete.observacoes_lembrete_contato_nome?.trim() || '-'}`,
-    `Telefone: ${lembrete.observacoes_lembrete_contato_telefone?.trim() || '-'}`,
-    `E-mail: ${lembrete.observacoes_lembrete_contato_email?.trim() || '-'}`,
     '',
     'Histórico do cliente:',
     lembrete.observacoes?.trim() || '-',

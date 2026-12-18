@@ -10,20 +10,10 @@ type ClienteObservacoesProps = {
   usuarioEmail: string;
   lembreteTitulo: string;
   lembreteDescricao: string;
-  lembreteEquipamento: string;
-  lembreteCodigoMaquina: string;
-  lembreteContatoNome: string;
-  lembreteContatoTelefone: string;
-  lembreteContatoEmail: string;
   lembreteEm: string;
   lembreteEnviadoEm?: string | null;
   onLembreteTituloChange: (valor: string) => void;
   onLembreteDescricaoChange: (valor: string) => void;
-  onLembreteEquipamentoChange: (valor: string) => void;
-  onLembreteCodigoMaquinaChange: (valor: string) => void;
-  onLembreteContatoNomeChange: (valor: string) => void;
-  onLembreteContatoTelefoneChange: (valor: string) => void;
-  onLembreteContatoEmailChange: (valor: string) => void;
   onLembreteChange: (valor: string) => void;
   onAbrirChamado: (chamadoId: string) => void;
 };
@@ -35,20 +25,10 @@ export default function ClienteObservacoes({
   usuarioEmail,
   lembreteTitulo,
   lembreteDescricao,
-  lembreteEquipamento,
-  lembreteCodigoMaquina,
-  lembreteContatoNome,
-  lembreteContatoTelefone,
-  lembreteContatoEmail,
   lembreteEm,
   lembreteEnviadoEm,
   onLembreteTituloChange,
   onLembreteDescricaoChange,
-  onLembreteEquipamentoChange,
-  onLembreteCodigoMaquinaChange,
-  onLembreteContatoNomeChange,
-  onLembreteContatoTelefoneChange,
-  onLembreteContatoEmailChange,
   onLembreteChange,
   onAbrirChamado
 }: ClienteObservacoesProps) {
@@ -90,94 +70,21 @@ export default function ClienteObservacoes({
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
           />
         </label>
-        <div className="grid gap-3 lg:grid-cols-2">
-          <label className="block" htmlFor="observacoes-lembrete-descricao">
-            <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Descrição do lembrete
-            </span>
-            <textarea
-              id="observacoes-lembrete-descricao"
-              rows={5}
-              maxLength={1000}
-              value={lembreteDescricao}
-              onChange={(event) => onLembreteDescricaoChange(event.target.value)}
-              placeholder="Descreva a ação ou informação que deverá ser lembrada"
-              className="h-[130px] w-full resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm"
-            />
-          </label>
-          <div className="grid gap-3">
-            <label className="block" htmlFor="observacoes-lembrete-equipamento">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                Equipamento
-              </span>
-              <input
-                id="observacoes-lembrete-equipamento"
-                type="text"
-                maxLength={250}
-                value={lembreteEquipamento}
-                onChange={(event) => onLembreteEquipamentoChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="block" htmlFor="observacoes-lembrete-codigo-maquina">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                Cód. da máquina
-              </span>
-              <input
-                id="observacoes-lembrete-codigo-maquina"
-                type="text"
-                maxLength={100}
-                value={lembreteCodigoMaquina}
-                onChange={(event) => onLembreteCodigoMaquinaChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </label>
-          </div>
-        </div>
-
-        <div className="mt-3">
+        <label className="block" htmlFor="observacoes-lembrete-descricao">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-slate-400">
-            Contato
+            Descrição do lembrete
           </span>
-          <div className="grid gap-3 md:grid-cols-3">
-            <label className="block" htmlFor="observacoes-lembrete-contato-nome">
-              <span className="sr-only">Nome do contato</span>
-              <input
-                id="observacoes-lembrete-contato-nome"
-                type="text"
-                maxLength={250}
-                value={lembreteContatoNome}
-                onChange={(event) => onLembreteContatoNomeChange(event.target.value)}
-                placeholder="Nome"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="block" htmlFor="observacoes-lembrete-contato-telefone">
-              <span className="sr-only">Telefone do contato</span>
-              <input
-                id="observacoes-lembrete-contato-telefone"
-                type="tel"
-                maxLength={80}
-                value={lembreteContatoTelefone}
-                onChange={(event) => onLembreteContatoTelefoneChange(event.target.value)}
-                placeholder="Telefone"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="block" htmlFor="observacoes-lembrete-contato-email">
-              <span className="sr-only">E-mail do contato</span>
-              <input
-                id="observacoes-lembrete-contato-email"
-                type="email"
-                maxLength={254}
-                value={lembreteContatoEmail}
-                onChange={(event) => onLembreteContatoEmailChange(event.target.value)}
-                placeholder="E-mail"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </label>
-          </div>
-        </div>
+          <textarea
+            id="observacoes-lembrete-descricao"
+            rows={5}
+            maxLength={1000}
+            value={lembreteDescricao}
+            onChange={(event) => onLembreteDescricaoChange(event.target.value)}
+            placeholder="Descreva a ação ou informação que deverá ser lembrada"
+            className="h-[130px] w-full resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          />
+        </label>
+
         <label className="mt-3 block" htmlFor="observacoes-lembrete">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-slate-400">
             Lembrete (data e hora)
