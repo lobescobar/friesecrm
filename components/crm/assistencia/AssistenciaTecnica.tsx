@@ -169,6 +169,64 @@ function classesStatus(status: StatusChamadoAssistencia) {
   return 'border-slate-200 bg-slate-100 text-slate-700';
 }
 
+function TabelaChamados({
+  chamados,
+  historico = false,
+  onAbrir
+}: {
+  chamados: ChamadoAssistenciaTecnica[];
+  historico?: boolean;
+  onAbrir: (chamado: ChamadoAssistenciaTecnica) => void;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200">
+      <div className="hidden grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_180px_160px_110px] gap-4 bg-slate-50 px-4 py-3 text-xs font-bold uppercase text-slate-500 lg:grid">
+        <span>Chamado</span>
+        <span>Cliente</span>
+        <span>Responsável</span>
+        <span>{historico ? 'Concluído em' : 'Prazo'}</span>
+        <span>Status</span>
+      </div>
+      {chamados.map((chamado) => (
+        <button
+          key={chamado.id}
+          type="button"
+          onClick={() => onAbrir(chamado)}
+          className="grid w-full grid-cols-1 gap-2 border-t border-slate-100 px-4 py-4 text-left transition first:border-t-0 hover:bg-slate-50 lg:grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_180px_160px_110px] lg:items-center lg:gap-4"
+        >
+          <span>
+            <strong className="block text-sm text-slate-950">
+              {chamado.numero_chamado}
+            </strong>
+            <span className="block truncate text-sm text-slate-700">
+              {chamado.titulo}
+            </span>
+            <small className="text-slate-500">
+              {obterTipoChamado(chamado.tipo).rotulo}
+            </small>
+          </span>
+          <span className="text-sm text-slate-700">
+            {clienteDoChamado(chamado)}
+          </span>
+          <span className="truncate text-sm text-slate-600">
+            {chamado.responsavel_email || 'Não atribuído'}
+          </span>
+          <span className="text-sm text-slate-600">
+            {formatarDataHora(
+              historico ? chamado.concluido_em : chamado.data_prevista
+            )}
+          </span>
+          <span
+            className={`w-fit rounded-full border px-2 py-1 text-xs font-bold ${classesStatus(chamado.status)}`}
+          >
+            {obterRotuloStatus(chamado.status)}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function AssistenciaTecnica({
   clientes,
   usuarioId,
@@ -290,6 +348,30 @@ export default function AssistenciaTecnica({
       ].some((valor) => valor?.toLocaleLowerCase('pt-BR').includes(termo));
     });
   }, [busca, chamados, filtroStatus, filtroTipo]);
+
+  const chamadosConcluidos = useMemo(() => {
+    const termo = busca.trim().toLocaleLowerCase('pt-BR');
+
+    return chamados
+      .filter((chamado) => {
+        if (chamado.status !== 'concluido') return false;
+        if (filtroTipo !== 'todos' && chamado.tipo !== filtroTipo) return false;
+        if (!termo) return true;
+
+        return [
+          chamado.numero_chamado,
+          chamado.titulo,
+          clienteDoChamado(chamado),
+          chamado.orcamento_numero,
+          chamado.responsavel_email
+        ].some((valor) => valor?.toLocaleLowerCase('pt-BR').includes(termo));
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.concluido_em || 0).getTime() -
+          new Date(a.concluido_em || 0).getTime()
+      );
+  }, [busca, chamados, filtroTipo]);
 
   const abrirNovo = () => {
     setChamadoSelecionado(null);
@@ -470,30 +552,32 @@ export default function AssistenciaTecnica({
       ) : chamadosFiltrados.length === 0 ? (
         <EmptyState title="Nenhum chamado encontrado" description="Abra uma ocorrência técnica ou ajuste os filtros." icon={null} action={<Button onClick={abrirNovo}>Abrir chamado</Button>} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200">
-          <div className="hidden grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_180px_160px_110px] gap-4 bg-slate-50 px-4 py-3 text-xs font-bold uppercase text-slate-500 lg:grid">
-            <span>Chamado</span><span>Cliente</span><span>Responsável</span><span>Prazo</span><span>Status</span>
-          </div>
-          {chamadosFiltrados.map((chamado) => (
-            <button
-              key={chamado.id}
-              type="button"
-              onClick={() => abrirExistente(chamado)}
-              className="grid w-full grid-cols-1 gap-2 border-t border-slate-100 px-4 py-4 text-left transition first:border-t-0 hover:bg-slate-50 lg:grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_180px_160px_110px] lg:items-center lg:gap-4"
-            >
-              <span>
-                <strong className="block text-sm text-slate-950">{chamado.numero_chamado}</strong>
-                <span className="block truncate text-sm text-slate-700">{chamado.titulo}</span>
-                <small className="text-slate-500">{obterTipoChamado(chamado.tipo).rotulo}</small>
-              </span>
-              <span className="text-sm text-slate-700">{clienteDoChamado(chamado)}</span>
-              <span className="truncate text-sm text-slate-600">{chamado.responsavel_email || 'Não atribuído'}</span>
-              <span className="text-sm text-slate-600">{formatarDataHora(chamado.data_prevista)}</span>
-              <span className={`w-fit rounded-full border px-2 py-1 text-xs font-bold ${classesStatus(chamado.status)}`}>{obterRotuloStatus(chamado.status)}</span>
-            </button>
-          ))}
-        </div>
+        <TabelaChamados chamados={chamadosFiltrados} onAbrir={abrirExistente} />
       )}
+
+      {filtroStatus === 'ativos' ? (
+        <section className="mt-6 border-t border-slate-200 pt-5">
+          <div className="mb-3">
+            <h3 className="text-base font-extrabold text-slate-950">
+              Histórico de concluídos
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Chamados encerrados, do mais recente para o mais antigo.
+            </p>
+          </div>
+          {chamadosConcluidos.length ? (
+            <TabelaChamados
+              chamados={chamadosConcluidos}
+              historico
+              onAbrir={abrirExistente}
+            />
+          ) : (
+            <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-500">
+              Nenhum chamado concluído encontrado.
+            </p>
+          )}
+        </section>
+      ) : null}
 
       {modalAberto ? (
         <Modal
