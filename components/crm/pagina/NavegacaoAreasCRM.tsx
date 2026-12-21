@@ -1,6 +1,7 @@
 'use client';
 
 import type { AreaCRM, AreaNavegacaoCRM } from '../../../types/crmNavegacao';
+import type { Profile } from '../../../types';
 
 const areasCRM: AreaNavegacaoCRM[] = [
   {
@@ -38,15 +39,21 @@ const areasCRM: AreaNavegacaoCRM[] = [
 type NavegacaoAreasCRMProps = {
   areaAtiva: AreaCRM;
   isAdmin: boolean;
+  perfil: Profile['role'];
   onChange: (area: AreaCRM) => void;
 };
 
 export default function NavegacaoAreasCRM({
   areaAtiva,
   isAdmin,
+  perfil,
   onChange
 }: NavegacaoAreasCRMProps) {
-  const areasVisiveis = areasCRM.filter((area) => !area.adminOnly || isAdmin);
+  const areasVisiveis = areasCRM.filter(
+    (area) =>
+      (!area.adminOnly || isAdmin) &&
+      !(perfil === 'tecnica' && area.id === 'funil')
+  );
 
   return (
     <nav

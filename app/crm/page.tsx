@@ -64,11 +64,19 @@ function CRMContent() {
     isAdmin
   } = useAuth();
 
+  const areaAtivaPermitida: AreaCRM =
+    profile?.role === 'tecnica' && areaAtiva === 'funil'
+      ? 'assistencia'
+      : !isAdmin &&
+          (areaAtiva === 'administracao' || areaAtiva === 'auditoria')
+        ? 'funil'
+        : areaAtiva;
+
   const areaDependeDaListaDeClientes =
-    areaAtiva === 'clientes' ||
-    areaAtiva === 'mapa' ||
-    areaAtiva === 'assistencia' ||
-    (isAdmin && areaAtiva === 'administracao');
+    areaAtivaPermitida === 'clientes' ||
+    areaAtivaPermitida === 'mapa' ||
+    areaAtivaPermitida === 'assistencia' ||
+    (isAdmin && areaAtivaPermitida === 'administracao');
 
   const {
     clientes,
@@ -427,13 +435,9 @@ function CRMContent() {
         ) : null}
 
         <NavegacaoAreasCRM
-          areaAtiva={
-            !isAdmin &&
-            (areaAtiva === 'administracao' || areaAtiva === 'auditoria')
-              ? 'funil'
-              : areaAtiva
-          }
+          areaAtiva={areaAtivaPermitida}
           isAdmin={isAdmin}
+          perfil={profile.role}
           onChange={setAreaAtiva}
         />
 
@@ -479,7 +483,7 @@ function CRMContent() {
               </div>
             ) : null}
 
-            {areaAtiva === 'clientes' ? (
+            {areaAtivaPermitida === 'clientes' ? (
               <div className="space-y-4">
                 <ResumoIndicadores
                   clientes={clientes}
@@ -518,7 +522,7 @@ function CRMContent() {
               </div>
             ) : null}
 
-            {areaAtiva === 'mapa' ? (
+            {areaAtivaPermitida === 'mapa' ? (
               <section className="crm-card overflow-hidden rounded-3xl p-3 sm:p-4">
                 <div className="h-[420px] overflow-hidden rounded-2xl border border-slate-200 bg-white sm:h-[520px]">
                   <MapaClientes
@@ -530,9 +534,10 @@ function CRMContent() {
               </section>
             ) : null}
 
-            {(areaAtiva === 'funil' ||
+            {(areaAtivaPermitida === 'funil' ||
               (!isAdmin &&
-                (areaAtiva === 'administracao' || areaAtiva === 'auditoria'))) ? (
+                (areaAtivaPermitida === 'administracao' ||
+                  areaAtivaPermitida === 'auditoria'))) ? (
               <section className="crm-card overflow-hidden rounded-3xl p-2">
                 <FunilOrcamentos
                   isAdmin={isAdmin}
@@ -543,7 +548,7 @@ function CRMContent() {
               </section>
             ) : null}
 
-            {areaAtiva === 'orcamentos' ? (
+            {areaAtivaPermitida === 'orcamentos' ? (
               <section className="crm-card overflow-hidden rounded-3xl p-2">
                 <AlertaOrcamentosAbertos
                   refreshKey={versaoOrcamentosAbertos}
@@ -553,7 +558,7 @@ function CRMContent() {
               </section>
             ) : null}
 
-            {areaAtiva === 'assistencia' ? (
+            {areaAtivaPermitida === 'assistencia' ? (
               <AssistenciaTecnica
                 clientes={clientes}
                 usuarioId={user?.id || ''}
@@ -563,7 +568,7 @@ function CRMContent() {
               />
             ) : null}
 
-            {isAdmin && areaAtiva === 'administracao' ? (
+            {isAdmin && areaAtivaPermitida === 'administracao' ? (
               <section className="space-y-4">
                 <GestaoUsuarios
                   segmentosDisponiveis={segmentosUnicos}
@@ -572,7 +577,7 @@ function CRMContent() {
               </section>
             ) : null}
 
-            {isAdmin && areaAtiva === 'auditoria' ? (
+            {isAdmin && areaAtivaPermitida === 'auditoria' ? (
               <section className="space-y-4">
                 <AuditoriaAdmin />
               </section>
