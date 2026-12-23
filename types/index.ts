@@ -86,6 +86,19 @@ export type StatusChamadoAssistencia =
   | 'aguardando_cliente'
   | 'concluido';
 
+export interface AcaoChamadoAssistencia {
+  id: string;
+  chamado_id: string;
+  descricao: string;
+  responsavel_email: string;
+  data_prevista?: string | null;
+  criado_por: string;
+  criado_por_email: string;
+  alerta_enviado_em?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ChamadoAssistenciaTecnica {
   id: string;
   numero_chamado: string;
@@ -109,6 +122,7 @@ export interface ChamadoAssistenciaTecnica {
   confirmacao_vendas_enviada_em?: string | null;
   created_at: string;
   updated_at: string;
+  acoes?: AcaoChamadoAssistencia[];
   clientes?: {
     empresa: string;
     nome_fantasia?: string | null;

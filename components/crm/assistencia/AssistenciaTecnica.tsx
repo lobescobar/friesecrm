@@ -235,8 +235,16 @@ export default function AssistenciaTecnica({
   chamadoInicialId = null,
   onChamadoInicialConsumido
 }: Props) {
-  const { chamados, carregando, salvando, erro, criar, atualizar, concluir } =
-    useChamadosAssistencia(usuarioId, usuarioEmail);
+  const {
+    chamados,
+    carregando,
+    salvando,
+    erro,
+    criar,
+    atualizar,
+    adicionarAcao,
+    concluir
+  } = useChamadosAssistencia(usuarioId, usuarioEmail);
   const [modalAberto, setModalAberto] = useState(false);
   const [chamadoSelecionado, setChamadoSelecionado] =
     useState<ChamadoAssistenciaTecnica | null>(null);
@@ -249,6 +257,7 @@ export default function AssistenciaTecnica({
   const [buscaClienteCodigo, setBuscaClienteCodigo] = useState('');
   const [emailsResponsaveis, setEmailsResponsaveis] = useState<string[]>([]);
   const [responsaveisCarregados, setResponsaveisCarregados] = useState(false);
+  const [criandoNovaAcao, setCriandoNovaAcao] = useState(false);
 
   useEffect(() => {
     if (!modalAberto || responsaveisCarregados) return;
@@ -303,6 +312,7 @@ export default function AssistenciaTecnica({
         setFormulario(montarFormulario(chamado));
         setBuscaClienteNome('');
         setBuscaClienteCodigo('');
+        setCriandoNovaAcao(false);
         setMensagem(null);
         setModalAberto(true);
       }
@@ -320,6 +330,14 @@ export default function AssistenciaTecnica({
 
   const tipoAtual = obterTipoChamado(formulario.tipo);
   const somenteLeitura = chamadoSelecionado?.status === 'concluido';
+  const acoesOrdenadas = useMemo(
+    () =>
+      [...(chamadoSelecionado?.acoes || [])].sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      ),
+    [chamadoSelecionado?.acoes]
+  );
 
   const clientesOrdenados = useMemo(
     () =>
@@ -424,6 +442,7 @@ export default function AssistenciaTecnica({
     setFormulario(formularioVazio);
     setBuscaClienteNome('');
     setBuscaClienteCodigo('');
+    setCriandoNovaAcao(false);
     setMensagem(null);
     setModalAberto(true);
   };
@@ -433,6 +452,7 @@ export default function AssistenciaTecnica({
     setFormulario(montarFormulario(chamado));
     setBuscaClienteNome('');
     setBuscaClienteCodigo('');
+    setCriandoNovaAcao(false);
     setMensagem(null);
     setModalAberto(true);
   };
@@ -470,13 +490,12 @@ export default function AssistenciaTecnica({
     if (!formulario.responsavel_email.trim()) {
       return 'Selecione o responsável pela ação.';
     }
+    if (String(formulario.dados.acao || '').trim().length < 3) {
+      return 'Descreva a ação necessária.';
+    }
 
-    if (
-      !conclusao &&
-      formulario.tipo === 'afericao_fabricacao' &&
-      !formulario.data_prevista
-    ) {
-      return 'Informe a data prevista para a coleta.';
+    if (!conclusao && !formulario.data_prevista) {
+      return 'Informe a data prevista para a ação.';
     }
 
     if (conclusao) {
@@ -532,6 +551,64 @@ export default function AssistenciaTecnica({
 
     if (resultado) {
       setModalAberto(false);
+      setMensagem(null);
+    }
+  };
+
+  const iniciarNovaAcao = () => {
+    setFormulario((atual) => ({
+      ...atual,
+      responsavel_email: '',
+      data_prevista: '',
+      dados: { ...atual.dados, acao: '' }
+    }));
+    setCriandoNovaAcao(true);
+    setMensagem(null);
+  };
+
+  const cancelarNovaAcao = () => {
+    if (chamadoSelecionado) {
+      setFormulario(montarFormulario(chamadoSelecionado));
+    }
+    setCriandoNovaAcao(false);
+    setMensagem(null);
+  };
+
+  const salvarNovaAcao = async () => {
+    if (!chamadoSelecionado) return;
+
+    const responsavel = formulario.responsavel_email.trim().toLowerCase();
+    const descricao = String(formulario.dados.acao || '').trim();
+
+    if (!responsavel) {
+      setMensagem('Selecione o responsável pela ação.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(responsavel)) {
+      setMensagem('Informe um e-mail válido para o responsável.');
+      return;
+    }
+    if (descricao.length < 3) {
+      setMensagem('Descreva a nova ação.');
+      return;
+    }
+    if (!formulario.data_prevista) {
+      setMensagem('Informe a data prevista para a ação.');
+      return;
+    }
+
+    const resultado = await adicionarAcao(chamadoSelecionado, {
+      descricao,
+      responsavel_email: responsavel,
+      data_prevista: formulario.data_prevista
+        ? new Date(formulario.data_prevista).toISOString()
+        : null
+    });
+
+    if (resultado) {
+      setChamadoSelecionado(resultado);
+      setFormulario(montarFormulario(resultado));
+      setCriandoNovaAcao(false);
       setMensagem(null);
     }
   };
@@ -637,8 +714,33 @@ export default function AssistenciaTecnica({
           footer={
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setModalAberto(false)} disabled={salvando}>Fechar</Button>
-              {!somenteLeitura ? <Button onClick={salvar} loading={salvando} loadingText="Salvando...">Salvar chamado</Button> : null}
-              {chamadoSelecionado && !somenteLeitura ? <Button variant="success" onClick={concluirChamado} loading={salvando} loadingText="Concluindo...">Concluir chamado</Button> : null}
+              {criandoNovaAcao ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={cancelarNovaAcao}
+                    disabled={salvando}
+                  >
+                    Cancelar ação
+                  </Button>
+                  <Button
+                    onClick={salvarNovaAcao}
+                    loading={salvando}
+                    loadingText="Salvando..."
+                  >
+                    Salvar ação
+                  </Button>
+                </>
+              ) : !somenteLeitura ? (
+                <Button onClick={salvar} loading={salvando} loadingText="Salvando...">
+                  {chamadoSelecionado ? 'Salvar alterações' : 'Salvar chamado'}
+                </Button>
+              ) : null}
+              {chamadoSelecionado && !somenteLeitura && !criandoNovaAcao ? (
+                <Button variant="success" onClick={concluirChamado} loading={salvando} loadingText="Concluindo...">
+                  Concluir chamado
+                </Button>
+              ) : null}
             </div>
           }
         >
@@ -754,45 +856,147 @@ export default function AssistenciaTecnica({
                     </select>
                   </label>
                 ) : null}
-                <label className="block">
-                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Responsável *</span>
-                  <input
-                    type="email"
-                    list="emails-responsaveis-crm"
-                    value={formulario.responsavel_email}
-                    onChange={(event) => setFormulario((atual) => ({
-                      ...atual,
-                      responsavel_email: event.target.value
-                    }))}
-                    disabled={somenteLeitura}
-                    autoComplete="off"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
-                    placeholder="Digite o e-mail"
-                  />
-                  <datalist id="emails-responsaveis-crm">
-                    {emailsResponsaveis.map((email) => (
-                      <option key={email} value={email} />
-                    ))}
-                  </datalist>
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Ação</span>
-                  <input
-                    type="text"
-                    value={String(formulario.dados.acao || '')}
-                    onChange={(event) => alterarDados('acao', event.target.value)}
-                    disabled={somenteLeitura}
-                    maxLength={500}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
-                    placeholder="Descreva a ação necessária"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Data prevista</span>
-                  <input type="datetime-local" value={formulario.data_prevista} onChange={(event) => setFormulario((atual) => ({ ...atual, data_prevista: event.target.value }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" />
-                </label>
               </div>
             </section>
+
+            {!chamadoSelecionado || criandoNovaAcao ? (
+              <section className="border-t border-slate-200 pt-5">
+                <div className="mb-3">
+                  <h3 className="text-sm font-extrabold uppercase text-slate-700">
+                    {chamadoSelecionado ? 'Nova ação' : 'Primeira ação'}
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-500">
+                    O responsável receberá um alerta por e-mail ao salvar.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                      Responsável *
+                    </span>
+                    <input
+                      type="email"
+                      list="emails-responsaveis-crm"
+                      value={formulario.responsavel_email}
+                      onChange={(event) =>
+                        setFormulario((atual) => ({
+                          ...atual,
+                          responsavel_email: event.target.value
+                        }))
+                      }
+                      autoComplete="off"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      placeholder="Digite o e-mail"
+                    />
+                    <datalist id="emails-responsaveis-crm">
+                      {emailsResponsaveis.map((email) => (
+                        <option key={email} value={email} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                      Data prevista
+                    </span>
+                    <input
+                      type="datetime-local"
+                      value={formulario.data_prevista}
+                      onChange={(event) =>
+                        setFormulario((atual) => ({
+                          ...atual,
+                          data_prevista: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                      Ação *
+                    </span>
+                    <textarea
+                      rows={3}
+                      value={String(formulario.dados.acao || '')}
+                      onChange={(event) => alterarDados('acao', event.target.value)}
+                      maxLength={1000}
+                      className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      placeholder="Descreva a ação necessária"
+                    />
+                  </label>
+                </div>
+              </section>
+            ) : null}
+
+            {chamadoSelecionado ? (
+              <section className="border-t border-slate-200 pt-5">
+                <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="text-sm font-extrabold uppercase text-slate-700">
+                      Ações
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Histórico da mais recente para a mais antiga.
+                    </p>
+                  </div>
+                  {!somenteLeitura && !criandoNovaAcao ? (
+                    <Button onClick={iniciarNovaAcao}>Nova ação</Button>
+                  ) : null}
+                </div>
+
+                {acoesOrdenadas.length ? (
+                  <div className="overflow-hidden rounded-xl border border-slate-200">
+                    {acoesOrdenadas.map((acao, indice) => (
+                      <div
+                        key={acao.id}
+                        className="grid gap-3 border-t border-slate-200 px-4 py-4 first:border-t-0 lg:grid-cols-[minmax(260px,1fr)_minmax(180px,0.7fr)_160px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="mb-1 flex flex-wrap items-center gap-2">
+                            <strong className="text-sm text-slate-950">
+                              {indice === 0 ? 'Ação atual' : 'Ação anterior'}
+                            </strong>
+                            {acao.alerta_enviado_em ? (
+                              <span className="rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-bold text-green-700">
+                                Alerta enviado
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="whitespace-pre-wrap text-sm text-slate-700">
+                            {acao.descricao}
+                          </p>
+                        </div>
+                        <div className="min-w-0 text-sm text-slate-600">
+                          <span className="block text-[11px] font-bold uppercase text-slate-500">
+                            Responsável
+                          </span>
+                          <span className="block truncate">
+                            {acao.responsavel_email}
+                          </span>
+                          <span className="mt-2 block text-xs text-slate-500">
+                            Criada por {acao.criado_por_email}
+                          </span>
+                        </div>
+                        <div className="text-sm text-slate-600">
+                          <span className="block text-[11px] font-bold uppercase text-slate-500">
+                            Prazo
+                          </span>
+                          <span className="block">
+                            {formatarDataHora(acao.data_prevista)}
+                          </span>
+                          <span className="mt-2 block text-xs text-slate-500">
+                            {formatarDataHora(acao.created_at)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-500">
+                    Nenhuma ação registrada neste chamado.
+                  </p>
+                )}
+              </section>
+            ) : null}
 
             {chamadoSelecionado ? (
               <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">

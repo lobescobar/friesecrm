@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type {
+  AcaoChamadoAssistencia,
   ChamadoAssistenciaTecnica,
   StatusChamadoAssistencia,
   TipoChamadoAssistencia
@@ -20,10 +21,42 @@ export type DadosChamadoAssistencia = {
   observacoes: string | null;
 };
 
+export type DadosAcaoChamadoAssistencia = {
+  descricao: string;
+  responsavel_email: string;
+  data_prevista: string | null;
+};
+
 const SELECT_CHAMADO = `
   *,
-  clientes!inner(empresa, nome_fantasia, codigo_cliente)
+  clientes!inner(empresa, nome_fantasia, codigo_cliente),
+  acoes:chamados_assistencia_acoes(*)
 `;
+
+async function notificarResponsavelAcao(acaoId: string) {
+  const { data: sessao } = await supabase.auth.getSession();
+  const token = sessao.session?.access_token;
+
+  if (!token) {
+    throw new Error('Sessão não encontrada para enviar o alerta.');
+  }
+
+  const resposta = await fetch('/api/assistencia/notificar-acao', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ acaoId })
+  });
+  const resultado = (await resposta.json()) as { error?: string };
+
+  if (!resposta.ok) {
+    throw new Error(
+      resultado.error || 'Falha ao enviar o alerta ao responsável.'
+    );
+  }
+}
 
 export function useChamadosAssistencia(
   usuarioId: string,
@@ -83,40 +116,46 @@ export function useChamadosAssistencia(
     }
 
     const chamado = data as unknown as ChamadoAssistenciaTecnica;
-    setChamados((atuais) => [chamado, ...atuais]);
+    let chamadoCriado = chamado;
 
     try {
-      const { data: sessao } = await supabase.auth.getSession();
-      const token = sessao.session?.access_token;
+      const descricao = String(dados.dados.acao || '').trim();
+      const responsavel = dados.responsavel_email?.trim().toLowerCase() || '';
 
-      if (!token) {
-        throw new Error('Sessão não encontrada para enviar o alerta.');
-      }
+      if (descricao && responsavel) {
+        const { data: acao, error: erroAcao } = await supabase
+          .from('chamados_assistencia_acoes')
+          .insert({
+            chamado_id: chamado.id,
+            descricao,
+            responsavel_email: responsavel,
+            data_prevista: dados.data_prevista,
+            criado_por: usuarioId,
+            criado_por_email: usuarioEmail.trim().toLowerCase()
+          })
+          .select('*')
+          .single();
 
-      const resposta = await fetch('/api/assistencia/notificar-abertura', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ chamadoId: chamado.id })
-      });
-      const resultado = (await resposta.json()) as { error?: string };
+        if (erroAcao || !acao) {
+          throw erroAcao || new Error('Não foi possível registrar a ação.');
+        }
 
-      if (!resposta.ok) {
-        throw new Error(
-          resultado.error || 'Falha ao enviar o alerta ao responsável.'
-        );
+        chamadoCriado = {
+          ...chamado,
+          acoes: [acao as AcaoChamadoAssistencia]
+        };
+        await notificarResponsavelAcao(acao.id);
       }
     } catch (error) {
-      console.error('Erro ao alertar responsável pelo chamado:', error);
+      console.error('Erro ao registrar ou alertar a primeira ação:', error);
       setErro(
-        'Chamado criado, mas não foi possível enviar o alerta ao responsável.'
+        'Chamado criado, mas a ação ou seu alerta ficou pendente.'
       );
     }
 
+    setChamados((atuais) => [chamadoCriado, ...atuais]);
     setSalvando(false);
-    return chamado;
+    return chamadoCriado;
   };
 
   const atualizar = async (
@@ -151,6 +190,75 @@ export function useChamadosAssistencia(
       atuais.map((item) => (item.id === chamado.id ? chamado : item))
     );
     return chamado;
+  };
+
+  const adicionarAcao = async (
+    chamado: ChamadoAssistenciaTecnica,
+    dadosAcao: DadosAcaoChamadoAssistencia
+  ) => {
+    setSalvando(true);
+    setErro(null);
+
+    const { data: acao, error: erroAcao } = await supabase
+      .from('chamados_assistencia_acoes')
+      .insert({
+        chamado_id: chamado.id,
+        descricao: dadosAcao.descricao.trim(),
+        responsavel_email: dadosAcao.responsavel_email.trim().toLowerCase(),
+        data_prevista: dadosAcao.data_prevista,
+        criado_por: usuarioId,
+        criado_por_email: usuarioEmail.trim().toLowerCase()
+      })
+      .select('*')
+      .single();
+
+    if (erroAcao || !acao) {
+      setSalvando(false);
+      console.error('Erro ao adicionar ação ao chamado:', erroAcao);
+      setErro('Não foi possível adicionar a nova ação.');
+      return null;
+    }
+
+    const { data, error: erroChamado } = await supabase
+      .from('chamados_assistencia_tecnica')
+      .update({
+        responsavel_email: dadosAcao.responsavel_email.trim().toLowerCase(),
+        data_prevista: dadosAcao.data_prevista,
+        dados: {
+          ...(chamado.dados || {}),
+          acao: dadosAcao.descricao.trim()
+        }
+      })
+      .eq('id', chamado.id)
+      .select(SELECT_CHAMADO)
+      .single();
+
+    if (erroChamado || !data) {
+      setSalvando(false);
+      console.error('Erro ao atualizar a ação atual do chamado:', erroChamado);
+      setErro('A ação foi registrada, mas o resumo do chamado não foi atualizado.');
+      await carregar();
+      return null;
+    }
+
+    const chamadoAtualizado = data as unknown as ChamadoAssistenciaTecnica;
+    setChamados((atuais) =>
+      atuais.map((item) =>
+        item.id === chamadoAtualizado.id ? chamadoAtualizado : item
+      )
+    );
+
+    try {
+      await notificarResponsavelAcao(acao.id);
+    } catch (error) {
+      console.error('Erro ao alertar responsável pela nova ação:', error);
+      setErro(
+        'Ação registrada, mas não foi possível enviar o alerta ao responsável.'
+      );
+    }
+
+    setSalvando(false);
+    return chamadoAtualizado;
   };
 
   const concluir = async (
@@ -211,6 +319,7 @@ export function useChamadosAssistencia(
     carregar,
     criar,
     atualizar,
+    adicionarAcao,
     concluir
   };
 }

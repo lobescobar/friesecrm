@@ -47,14 +47,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const corpo = (await request.json()) as { chamadoId?: string };
-    const chamadoId = corpo.chamadoId?.trim() || '';
+    const corpo = (await request.json()) as { acaoId?: string };
+    const acaoId = corpo.acaoId?.trim() || '';
 
-    if (!/^[0-9a-f-]{36}$/i.test(chamadoId)) {
-      return NextResponse.json(
-        { error: 'Chamado inválido.' },
-        { status: 400 }
-      );
+    if (!/^[0-9a-f-]{36}$/i.test(acaoId)) {
+      return NextResponse.json({ error: 'Ação inválida.' }, { status: 400 });
     }
 
     const supabase = criarSupabaseAutenticado(token);
@@ -70,79 +67,84 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: chamado, error: erroChamado } = await supabase
-      .from('chamados_assistencia_tecnica')
+    const { data: acao, error: erroAcao } = await supabase
+      .from('chamados_assistencia_acoes')
       .select(`
-        id, numero_chamado, tipo, titulo, solicitante_id, solicitante_email,
-        responsavel_email, data_prevista, dados,
-        alerta_responsavel_enviado_em,
-        clientes!inner(empresa, nome_fantasia, codigo_cliente)
+        id, descricao, responsavel_email, data_prevista, criado_por,
+        criado_por_email, alerta_enviado_em,
+        chamados_assistencia_tecnica!inner(
+          numero_chamado, tipo, titulo,
+          clientes!inner(empresa, nome_fantasia)
+        )
       `)
-      .eq('id', chamadoId)
-      .eq('solicitante_id', user.id)
+      .eq('id', acaoId)
+      .eq('criado_por', user.id)
       .single();
 
-    if (erroChamado || !chamado) {
+    if (erroAcao || !acao) {
       return NextResponse.json(
-        { error: 'Chamado não encontrado ou fora da sua alçada.' },
+        { error: 'Ação não encontrada ou fora da sua alçada.' },
         { status: 404 }
       );
     }
 
-    if (chamado.alerta_responsavel_enviado_em) {
+    if (acao.alerta_enviado_em) {
       return NextResponse.json({ ok: true, duplicado: true });
     }
 
-    const responsavel = chamado.responsavel_email?.trim().toLowerCase() || '';
+    const responsavel = acao.responsavel_email?.trim().toLowerCase() || '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(responsavel)) {
       return NextResponse.json(
-        { error: 'O chamado não possui um responsável válido.' },
+        { error: 'A ação não possui um responsável válido.' },
         { status: 409 }
       );
     }
 
-    const clienteRelacao = Array.isArray(chamado.clientes)
-      ? chamado.clientes[0]
-      : chamado.clientes;
+    const chamadoRelacao = Array.isArray(acao.chamados_assistencia_tecnica)
+      ? acao.chamados_assistencia_tecnica[0]
+      : acao.chamados_assistencia_tecnica;
+    const clienteRelacao = Array.isArray(chamadoRelacao?.clientes)
+      ? chamadoRelacao.clientes[0]
+      : chamadoRelacao?.clientes;
     const cliente =
       clienteRelacao?.nome_fantasia || clienteRelacao?.empresa || 'Cliente';
-    const tipo = obterTipoChamado(chamado.tipo as TipoChamadoAssistencia);
-    const dados = (chamado.dados || {}) as Record<string, unknown>;
-    const acao = String(dados.acao || '').trim() || 'Não informada';
+    const tipo = obterTipoChamado(
+      chamadoRelacao?.tipo as TipoChamadoAssistencia
+    );
 
     const corpoEmail = [
-      'Um novo chamado de Assistência Técnica / Engenharia foi atribuído a você.',
+      'Uma nova ação de Assistência Técnica / Engenharia foi atribuída a você.',
       '',
-      `Chamado: ${chamado.numero_chamado}`,
+      `Chamado: ${chamadoRelacao?.numero_chamado || '-'}`,
       `Cliente: ${cliente}`,
       `Ocorrência: ${tipo.rotulo}`,
-      `Descrição: ${chamado.titulo}`,
-      `Ação: ${acao}`,
-      `Prazo: ${formatarDataHora(chamado.data_prevista)}`,
-      `Solicitado por: ${chamado.solicitante_email}`,
+      `Descrição do chamado: ${chamadoRelacao?.titulo || '-'}`,
+      `Ação: ${acao.descricao}`,
+      `Prazo: ${formatarDataHora(acao.data_prevista)}`,
+      `Criada por: ${acao.criado_por_email}`,
       '',
       'CRM Friese'
     ].join('\n');
 
     await enviarEmailMicrosoft365({
       destinatarios: [responsavel],
-      assunto: `${chamado.numero_chamado} - Nova ação técnica - ${cliente}`,
+      assunto: `${chamadoRelacao?.numero_chamado || 'Chamado'} - Nova ação - ${cliente}`,
       corpo: corpoEmail,
       nomeRemetente: 'CRM Friese'
     });
 
     const enviadoEm = new Date().toISOString();
     const { error: erroAtualizacao } = await supabase
-      .from('chamados_assistencia_tecnica')
-      .update({ alerta_responsavel_enviado_em: enviadoEm })
-      .eq('id', chamado.id)
-      .is('alerta_responsavel_enviado_em', null);
+      .from('chamados_assistencia_acoes')
+      .update({ alerta_enviado_em: enviadoEm })
+      .eq('id', acao.id)
+      .is('alerta_enviado_em', null);
 
     if (erroAtualizacao) throw erroAtualizacao;
 
     return NextResponse.json({ ok: true, enviadoEm });
   } catch (error) {
-    console.error('Erro ao alertar responsável pelo chamado técnico:', error);
+    console.error('Erro ao alertar responsável pela ação técnica:', error);
     return NextResponse.json(
       {
         error:
