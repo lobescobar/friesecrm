@@ -105,6 +105,7 @@ export interface ChamadoAssistenciaTecnica {
   concluido_em?: string | null;
   concluido_por?: string | null;
   concluido_por_email?: string | null;
+  alerta_responsavel_enviado_em?: string | null;
   confirmacao_vendas_enviada_em?: string | null;
   created_at: string;
   updated_at: string;

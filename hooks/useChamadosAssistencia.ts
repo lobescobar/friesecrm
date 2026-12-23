@@ -75,8 +75,8 @@ export function useChamadosAssistencia(
       .select(SELECT_CHAMADO)
       .single();
 
-    setSalvando(false);
     if (error) {
+      setSalvando(false);
       console.error('Erro ao abrir chamado técnico:', error);
       setErro('Não foi possível abrir o chamado técnico.');
       return null;
@@ -84,6 +84,38 @@ export function useChamadosAssistencia(
 
     const chamado = data as unknown as ChamadoAssistenciaTecnica;
     setChamados((atuais) => [chamado, ...atuais]);
+
+    try {
+      const { data: sessao } = await supabase.auth.getSession();
+      const token = sessao.session?.access_token;
+
+      if (!token) {
+        throw new Error('Sessão não encontrada para enviar o alerta.');
+      }
+
+      const resposta = await fetch('/api/assistencia/notificar-abertura', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ chamadoId: chamado.id })
+      });
+      const resultado = (await resposta.json()) as { error?: string };
+
+      if (!resposta.ok) {
+        throw new Error(
+          resultado.error || 'Falha ao enviar o alerta ao responsável.'
+        );
+      }
+    } catch (error) {
+      console.error('Erro ao alertar responsável pelo chamado:', error);
+      setErro(
+        'Chamado criado, mas não foi possível enviar o alerta ao responsável.'
+      );
+    }
+
+    setSalvando(false);
     return chamado;
   };
 

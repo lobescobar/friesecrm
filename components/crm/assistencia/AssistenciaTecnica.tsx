@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useChamadosAssistencia } from '../../../hooks/useChamadosAssistencia';
+import { supabase } from '../../../lib/supabase';
 import type {
   ChamadoAssistenciaTecnica,
   Cliente,
@@ -246,6 +247,51 @@ export default function AssistenciaTecnica({
   const [busca, setBusca] = useState('');
   const [buscaClienteNome, setBuscaClienteNome] = useState('');
   const [buscaClienteCodigo, setBuscaClienteCodigo] = useState('');
+  const [emailsResponsaveis, setEmailsResponsaveis] = useState<string[]>([]);
+  const [responsaveisCarregados, setResponsaveisCarregados] = useState(false);
+
+  useEffect(() => {
+    if (!modalAberto || responsaveisCarregados) return;
+
+    let cancelado = false;
+
+    async function carregarResponsaveis() {
+      try {
+        const { data: sessao } = await supabase.auth.getSession();
+        const token = sessao.session?.access_token;
+
+        if (!token) return;
+
+        const resposta = await fetch('/api/assistencia/responsaveis', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const resultado = (await resposta.json()) as {
+          emails?: string[];
+          error?: string;
+        };
+
+        if (!resposta.ok) {
+          throw new Error(resultado.error || 'Falha ao carregar responsáveis.');
+        }
+
+        if (!cancelado) {
+          setEmailsResponsaveis(resultado.emails || []);
+        }
+      } catch (error) {
+        console.error('Erro ao carregar responsáveis do CRM:', error);
+      } finally {
+        if (!cancelado) {
+          setResponsaveisCarregados(true);
+        }
+      }
+    }
+
+    void carregarResponsaveis();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [modalAberto, responsaveisCarregados]);
 
   useEffect(() => {
     if (!chamadoInicialId || carregando) return;
@@ -421,6 +467,9 @@ export default function AssistenciaTecnica({
   const validar = (conclusao = false) => {
     if (!formulario.cliente_id) return 'Selecione o cliente.';
     if (formulario.titulo.trim().length < 3) return 'Informe uma descrição para o chamado.';
+    if (!formulario.responsavel_email.trim()) {
+      return 'Selecione o responsável pela ação.';
+    }
 
     if (
       !conclusao &&
@@ -706,8 +755,25 @@ export default function AssistenciaTecnica({
                   </label>
                 ) : null}
                 <label className="block">
-                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Responsável</span>
-                  <input type="email" value={formulario.responsavel_email} onChange={(event) => setFormulario((atual) => ({ ...atual, responsavel_email: event.target.value }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" placeholder="engenharia@friese.com.br" />
+                  <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Responsável *</span>
+                  <input
+                    type="email"
+                    list="emails-responsaveis-crm"
+                    value={formulario.responsavel_email}
+                    onChange={(event) => setFormulario((atual) => ({
+                      ...atual,
+                      responsavel_email: event.target.value
+                    }))}
+                    disabled={somenteLeitura}
+                    autoComplete="off"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                    placeholder="Digite o e-mail"
+                  />
+                  <datalist id="emails-responsaveis-crm">
+                    {emailsResponsaveis.map((email) => (
+                      <option key={email} value={email} />
+                    ))}
+                  </datalist>
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Ação</span>
