@@ -282,10 +282,6 @@ export default function AssistenciaTecnica({
     [chamadoSelecionado?.acoes]
   );
 
-  const historicoAnterior = Object.entries(formulario.conclusao).filter(
-    ([chave, valor]) => !chave.startsWith('acao:') && String(valor).trim()
-  );
-
   const clientesOrdenados = useMemo(
     () =>
       [...clientes].sort((a, b) =>
@@ -941,17 +937,6 @@ export default function AssistenciaTecnica({
               </section>
             ) : null}
 
-            {chamadoSelecionado && historicoAnterior.length > 0 ? (
-              <details className="rounded-xl border border-slate-200 p-4 text-sm">
-                <summary className="cursor-pointer font-bold">Registros anteriores sem ação vinculada</summary>
-                {historicoAnterior.map(([chave, valor]) => (
-                  <div key={chave} className="mt-3 whitespace-pre-wrap break-words">
-                    <strong>{tipoAtual.camposConclusao.find(c => c.chave === chave)?.rotulo ?? chave.replaceAll('_', ' ')}</strong>
-                    <p>{String(valor)}</p>
-                  </div>
-                ))}
-              </details>
-            ) : null}
             {somenteLeitura && chamadoSelecionado ? (
               <p className="text-sm font-semibold text-green-700">Concluído em {formatarDataHora(chamadoSelecionado.concluido_em)} por {chamadoSelecionado.concluido_por_email || 'usuário do CRM'}.</p>
             ) : null}
