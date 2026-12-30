@@ -1,5 +1,6 @@
 'use client';
 
+import IconeOrdenacao from '../IconeOrdenacao';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 
@@ -197,17 +198,22 @@ export default function Programacao({ opInicial = '' }: { opInicial?: string }) 
         <>
           <div ref={grade} className="max-h-[62vh] overflow-auto rounded-xl border border-slate-200">
             <table aria-label="Programação de produção" className="w-max border-separate border-spacing-0 text-left text-sm tabular-nums">
-              <thead className="sticky top-0 z-10 bg-slate-100">
+              <thead className="sticky top-0 z-10 bg-slate-50">
                 <tr>{colunas.map(({nome,i}) => <th scope="col" key={nome}
                   aria-sort={ordem?.i === i ? ordem.sentido === 1 ? 'ascending' : 'descending' : 'none'}
-                  className={fixa(i) + ' whitespace-nowrap border-b border-slate-300 bg-slate-100 px-1 py-2 text-slate-700'}>
-                  <div className="flex items-center gap-1">
-                    <button title={'Ordenar por '+nome} onClick={() => ordenar(i,ordem?.i !== i ? 1 : ordem.sentido === 1 ? -1 : 0)}>
-                      {nome} {ordem?.i === i ? ordem.sentido === 1 ? '↑' : '↓' : '↕'}
+                  className={fixa(i) + ' whitespace-nowrap border-b border-slate-200 bg-slate-50 text-left font-semibold text-slate-900 hover:bg-slate-100'}>
+                  <div className="flex items-center">
+                    <button type="button" title={'Ordenar por '+nome}
+                      className={'cursor-pointer py-3 pl-4 ' + (filtros[i] ? 'underline decoration-amber-600 decoration-2 underline-offset-4' : '')}
+                      onClick={() => ordenar(i,ordem?.i !== i ? 1 : ordem.sentido === 1 ? -1 : 0)}>
+                      {nome}
                     </button>
-                    <button aria-label={'Filtrar '+nome} aria-haspopup="dialog" aria-pressed={!!filtros[i]}
-                      className={'size-6 rounded border '+(filtros[i] ? 'border-amber-600 bg-amber-100' : 'border-slate-300 bg-white')}
-                      onClick={e => abrir(i,nome,e.currentTarget)}>{filtros[i] ? '✓' : '▾'}</button>
+                    <button type="button" aria-label={'Filtrar '+nome} title={'Filtrar '+nome}
+                      aria-haspopup="dialog" aria-pressed={!!filtros[i]}
+                      className="cursor-pointer py-3 pl-1 pr-4 hover:text-blue-700"
+                      onClick={e => abrir(i,nome,e.currentTarget)}>
+                      <IconeOrdenacao direcao={ordem?.i === i ? (ordem.sentido === 1 ? 'asc' : 'desc') : undefined} />
+                    </button>
                   </div>
                 </th>)}</tr>
               </thead>

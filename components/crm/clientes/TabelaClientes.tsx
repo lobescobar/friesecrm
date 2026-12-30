@@ -1,4 +1,5 @@
-﻿import { Cliente, Ordenacao } from '../../../types';
+﻿import IconeOrdenacao from '../IconeOrdenacao';
+import { Cliente, Ordenacao } from '../../../types';
 import BadgeStatus from '../../ui/BadgeStatus';
 import Button from '../../ui/Button';
 import EmptyState from '../../ui/EmptyState';
@@ -20,19 +21,7 @@ function IconeSort({
   coluna: keyof Cliente | 'cliente_nome';
   ordenacao: Ordenacao;
 }) {
-  return (
-    <span
-      className={`ml-1 text-[10px] ${
-        ordenacao.coluna === coluna ? 'text-slate-900' : 'opacity-30'
-      }`}
-    >
-      {ordenacao.coluna === coluna
-        ? ordenacao.direcao === 'asc'
-          ? '▲'
-          : '▼'
-        : '⇅'}
-    </span>
-  );
+  return <IconeOrdenacao direcao={ordenacao.coluna === coluna ? ordenacao.direcao : undefined} />;
 }
 
 export default function TabelaClientes({
