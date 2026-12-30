@@ -15,6 +15,19 @@ const colunas = [
 type Registro = { linha: number; valores: (string | number | null)[] };
 const numero = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const porPagina = 100;
+const texto = new Intl.Collator('pt-BR', { numeric: true });
+function normalizar(s: string) {
+  return s.trim().toLowerCase().replace(/^0+(?=\d+$)/, '');
+}
+function comparar(a: string, b: string, sentido = 1) {
+  if (!a || !b) return Number(!a) - Number(!b);
+  const chave = (s: string) => {
+    if (/^\d{2}\/\d{2}\/\d{4}$|^\d{2}\/\d{4}$/.test(s)) return s.split('/').reverse().join('');
+    return s.replace(/^R\$\s*/, '').replace(/\./g, '').replace(',', '.');
+  };
+  const x = Number(chave(a)), y = Number(chave(b));
+  return sentido * (Number.isFinite(x) && Number.isFinite(y) ? x-y : texto.compare(a,b));
+}
 
 function exibir(valor: Registro['valores'][number], i: number) {
   if (valor == null) return '';
@@ -32,7 +45,13 @@ export default function Programacao() {
   const [dados, setDados] = useState<Registro[] | null>(null);
   const [erro, setErro] = useState(false);
   const [busca, setBusca] = useState('');
-  const [status, setStatus] = useState('');
+  const [filtros, setFiltros] = useState<Record<number,string[]>>({});
+  const [ordem, setOrdem] = useState<{i:number; sentido:number} | null>(null);
+  const [menu, setMenu] = useState({i:0, nome:'', valores:[] as string[]});
+  const [pesquisa, setPesquisa] = useState('');
+  const [manual, setManual] = useState(false);
+  const [marcados, setMarcados] = useState(new Set<string>());
+  const dialogo = useRef<HTMLDialogElement>(null);
   const [pagina, setPagina] = useState(0);
   const grade = useRef<HTMLDivElement>(null);
 
@@ -57,10 +76,44 @@ export default function Programacao() {
     linha: r.linha, campos: r.valores.map(exibir)
   })), [dados]);
   const opcoes = [...new Set(linhas.map(r => r.campos[26]).filter(Boolean))].sort();
-  const termo = busca.trim().toLowerCase().replace(/^0+(?=\d+$)/, '');
-  const itens = linhas.filter(({campos}) =>
-    (!status || (status === '-' ? !campos[26] : campos[26] === status)) &&
-    (!termo || colunas.some(({ i }) => campos[i].toLowerCase().includes(termo))));
+  const termo = normalizar(busca);
+  const base = useMemo(() => linhas.filter(({campos}) =>
+    !termo || colunas.some(({ i }) => campos[i].toLowerCase().includes(termo))), [linhas,termo]);
+  const itens = useMemo(() => {
+    const ativos = Object.entries(filtros).map(([k,v]) => ({i:Number(k), valores:new Set(v)}));
+    const lista = base.filter(r => ativos.every(f => f.valores.has(r.campos[f.i])));
+    if (ordem) lista.sort((a,b) => comparar(a.campos[ordem.i],b.campos[ordem.i],ordem.sentido));
+    return lista;
+  }, [base,filtros,ordem]);
+  const status = filtros[26]?.length === 1 ? filtros[26][0] || '-' : filtros[26] ? '*' : '';
+  const visiveis = menu.valores.filter(v => (v || '(Em branco)').toLowerCase().includes(normalizar(pesquisa)));
+  const todos = visiveis.length > 0 && visiveis.every(v => marcados.has(v));
+  const selecionados = [...marcados];
+  function aplicar(i:number, valores?:string[]) {
+    const novos = {...filtros};
+    if (valores) novos[i] = valores;
+    else delete novos[i];
+    setFiltros(novos);
+    irPara(0);
+    dialogo.current?.close();
+  }
+  function abrir(i:number, nome:string, botao:HTMLButtonElement) {
+    const valores = [...new Set(linhas.map(r => r.campos[i]))].sort((a,b) => comparar(a,b));
+    setMenu({i,nome,valores});
+    setPesquisa('');
+    setManual(!!filtros[i]);
+    setMarcados(new Set(filtros[i] ?? valores));
+    const d = dialogo.current!;
+    const pos = botao.getBoundingClientRect();
+    d.style.left = Math.max(8,Math.min(pos.left,window.innerWidth-352))+'px';
+    d.style.top = Math.max(8,Math.min(pos.bottom+4,window.innerHeight-456))+'px';
+    d.showModal();
+  }
+  function ordenar(i:number,sentido:number) {
+    setOrdem(sentido ? {i,sentido} : null);
+    irPara(0);
+    dialogo.current?.close();
+  }
   const inicio = pagina * porPagina;
   function irPara(n: number) {
     setPagina(n);
@@ -80,20 +133,81 @@ export default function Programacao() {
           placeholder="Buscar OP, cliente, descrição ou MP" value={busca}
           onChange={e => {setBusca(e.target.value); irPara(0);}} />
         <select className={controle} aria-label="Filtrar status" value={status}
-          onChange={e => {setStatus(e.target.value); irPara(0);}}>
+          onChange={e => aplicar(26,e.target.value ? [e.target.value === '-' ? '' : e.target.value] : undefined)}>
           <option value="">Todos os status</option>
+          {status === '*' && <option disabled value="*">Vários status</option>}
           <option value="-">Sem status</option>
           {opcoes.map(s => <option key={s}>{s}</option>)}
         </select>
+        <button className={controle} disabled={!busca && !ordem && !Object.keys(filtros).length}
+          onClick={() => {setBusca(''); setFiltros({}); ordenar(0,0);}}>Limpar filtros e ordem</button>
       </div>
+      <dialog ref={dialogo} aria-label={'Filtrar ' + menu.nome}
+        onClick={e => {if (e.target === e.currentTarget) dialogo.current?.close();}}
+        className="fixed m-0 max-h-[95dvh] w-[336px] max-w-[95vw] rounded-2xl bg-white p-0 text-sm text-slate-800 shadow-xl backdrop:bg-slate-900/10">
+        <div className="space-y-2 p-4">
+          <strong>{menu.nome}</strong>
+          <div className="flex gap-2">
+            <button className={controle} onClick={() => ordenar(menu.i,1)}>↑ Crescente</button>
+            <button className={controle} onClick={() => ordenar(menu.i,-1)}>↓ Decrescente</button>
+          </div>
+          <input className={controle+' w-full'} type="search" placeholder="Pesquisar valores" aria-label="Pesquisar valores"
+            value={pesquisa} onChange={e => {
+              const termoLista = normalizar(e.target.value);
+              setPesquisa(e.target.value);
+              if (!manual) setMarcados(new Set(menu.valores.filter(v =>
+                (v || '(Em branco)').toLowerCase().includes(termoLista))));
+            }} />
+          <label className="flex items-center gap-2 font-bold">
+            <input type="checkbox" checked={todos} disabled={!visiveis.length}
+              ref={el => {if (el) el.indeterminate = !todos && visiveis.some(v => marcados.has(v));}}
+              onChange={() => {
+                const prox = new Set(marcados);
+                for (const v of visiveis) {
+                  if (todos) prox.delete(v); else prox.add(v);
+                }
+                setManual(true);
+                setMarcados(prox);
+              }}/>Selecionar tudo
+            <span className="ml-auto text-xs font-normal">{marcados.size} selecionados</span>
+          </label>
+          <div className="h-44 overflow-auto rounded-lg border border-slate-200 p-1">
+            {!visiveis.length && 'Nenhum valor encontrado.'}
+            {visiveis.map(v => <label key={v} className="flex cursor-pointer items-center gap-2 break-all px-2 py-1 hover:bg-slate-100">
+              <input type="checkbox" checked={marcados.has(v)} onChange={() => {
+                const prox = new Set(marcados);
+                if (prox.has(v)) prox.delete(v); else prox.add(v);
+                setManual(true);
+                setMarcados(prox);
+              }}/>{v || '(Em branco)'}
+            </label>)}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button className="mr-auto text-xs underline" onClick={() => aplicar(menu.i)}>Limpar filtro</button>
+            <button className={controle} onClick={() => dialogo.current?.close()}>Cancelar</button>
+            <button className="rounded-xl bg-slate-950 px-4 py-2 font-bold text-white disabled:opacity-40" disabled={!selecionados.length}
+              onClick={() => aplicar(menu.i,selecionados.length === menu.valores.length ? undefined : selecionados)}>OK</button>
+          </div>
+        </div>
+      </dialog>
       {erro ? <p role="alert">Não foi possível carregar a programação. Atualize a página.</p> :
-        !dados ? <p>Carregando programação…</p> : !itens.length ? <p>Nenhum item encontrado.</p> : (
+        !dados ? <p>Carregando programação…</p> : (
         <>
           <div ref={grade} className="max-h-[62vh] overflow-auto rounded-xl border border-slate-200">
             <table aria-label="Programação de produção" className="w-max border-separate border-spacing-0 text-left text-sm tabular-nums">
               <thead className="sticky top-0 z-10 bg-slate-100">
                 <tr>{colunas.map(({nome,i}) => <th scope="col" key={nome}
-                  className={fixa(i) + ' whitespace-nowrap border-b border-slate-300 bg-slate-100 px-3 py-3 text-slate-700'}>{nome}</th>)}</tr>
+                  aria-sort={ordem?.i === i ? ordem.sentido === 1 ? 'ascending' : 'descending' : 'none'}
+                  className={fixa(i) + ' whitespace-nowrap border-b border-slate-300 bg-slate-100 px-1 py-2 text-slate-700'}>
+                  <div className="flex items-center gap-1">
+                    <button title={'Ordenar por '+nome} onClick={() => ordenar(i,ordem?.i !== i ? 1 : ordem.sentido === 1 ? -1 : 0)}>
+                      {nome} {ordem?.i === i ? ordem.sentido === 1 ? '↑' : '↓' : '↕'}
+                    </button>
+                    <button aria-label={'Filtrar '+nome} aria-haspopup="dialog" aria-pressed={!!filtros[i]}
+                      className={'size-6 rounded border '+(filtros[i] ? 'border-amber-600 bg-amber-100' : 'border-slate-300 bg-white')}
+                      onClick={e => abrir(i,nome,e.currentTarget)}>{filtros[i] ? '✓' : '▾'}</button>
+                  </div>
+                </th>)}</tr>
               </thead>
               <tbody>{itens.slice(inicio,inicio+porPagina).map(r => (
                 <tr key={r.linha} className="group odd:bg-white even:bg-slate-50">
@@ -107,7 +221,7 @@ export default function Programacao() {
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="mr-auto text-sm text-slate-600" aria-live="polite">
-              {inicio+1}–{Math.min(inicio+porPagina,itens.length)} de {itens.length.toLocaleString('pt-BR')} itens
+              {itens.length ? `${inicio+1}–${Math.min(inicio+porPagina,itens.length)} de ${itens.length.toLocaleString('pt-BR')} itens` : 'Nenhum item encontrado.'}
             </span>
             <button className={controle} disabled={!pagina} onClick={() => irPara(pagina-1)}>Anterior</button>
             <button className={controle} disabled={inicio+porPagina >= itens.length} onClick={() => irPara(pagina+1)}>Próxima</button>
