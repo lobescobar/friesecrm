@@ -10,7 +10,7 @@ const colunas = [
   'Municipio','mês','Seq','Semana','entrega','Dt. CSP','T.bruto','Status',
   'data Fat.','saída','Cod. Pagto.','atraso','Lote','Prev','MP','SEM'
 ].map((nome, i) => ({ nome, i })).filter(({ nome }) =>
-  !['Vend.', 'cod. Pagto', 'Municipio', 'Cod. Pagto.'].includes(nome)
+  !['Vend.', 'cod. Pagto', 'Municipio', 'Cod. Pagto.', 'atraso'].includes(nome)
 );
 type Registro = { linha: number; valores: (string | number | null)[] };
 const numero = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -216,7 +216,7 @@ export default function Programacao({ opInicial = '' }: { opInicial?: string }) 
                   {colunas.map(({nome,i}) => <td key={nome}
                     className={fixa(i) + ' border-b border-slate-100 bg-inherit px-3 py-2 group-hover:bg-amber-50 ' +
                       (i === 5 || i === 3 ? 'max-w-96 whitespace-pre-wrap break-words' : 'whitespace-pre') +
-                      ([4,13,14,25,30].includes(i) ? ' text-right' : '')}>{r.campos[i]}</td>)}
+                      ([4,13,14,25].includes(i) ? ' text-right' : '')}>{r.campos[i]}</td>)}
                 </tr>
               ))}</tbody>
             </table>
