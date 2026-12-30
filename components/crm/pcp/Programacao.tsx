@@ -10,7 +10,7 @@ const colunas = [
   'Municipio','mês','Seq','Semana','entrega','Dt. CSP','T.bruto','Status',
   'data Fat.','saída','Cod. Pagto.','atraso','Lote','Prev','MP','SEM'
 ].map((nome, i) => ({ nome, i })).filter(({ nome }) =>
-  !['Vend.', 'cod. Pagto', 'Municipio', 'Cod. Pagto.', 'atraso'].includes(nome)
+  !['Reprog', 'Vend.', 'cod. Pagto', 'Municipio', 'Cod. Pagto.', 'atraso', 'SEM'].includes(nome)
 );
 type Registro = { linha: number; valores: (string | number | null)[] };
 const numero = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
