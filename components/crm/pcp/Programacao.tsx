@@ -5,11 +5,13 @@ import { supabase } from '../../../lib/supabase';
 
 // dados!C,D,H,B,G,E,J,K,L,M,N,P:AM — manter a ordem do instantâneo.
 const colunas = [
-  'PV','It','Tipo','Cliente','QT','Descrição','Furo','Esp','Furos','Al.','Tam',
+  'OP','It','Tipo','Cliente','QT','Descrição','Furo','Esp','Furos','Al.','Tam',
   'Prazos','Reprog','uni.','T.liq','Liberado','Vend.','Emissão','cod. Pagto',
   'Municipio','mês','Seq','Semana','entrega','Dt. CSP','T.bruto','Status',
   'data Fat.','saída','Cod. Pagto.','atraso','Lote','Prev','MP','SEM'
-];
+].map((nome, i) => ({ nome, i })).filter(({ nome }) =>
+  !['Vend.', 'cod. Pagto', 'Municipio', 'Cod. Pagto.'].includes(nome)
+);
 type Registro = { linha: number; valores: (string | number | null)[] };
 const numero = new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const porPagina = 100;
@@ -58,7 +60,7 @@ export default function Programacao() {
   const termo = busca.trim().toLowerCase();
   const itens = linhas.filter(({campos}) =>
     (!status || (status === '-' ? !campos[26] : campos[26] === status)) &&
-    (!termo || campos.some(c => c.toLowerCase().includes(termo))));
+    (!termo || colunas.some(({ i }) => campos[i].toLowerCase().includes(termo))));
   const inicio = pagina * porPagina;
   function irPara(n: number) {
     setPagina(n);
@@ -75,7 +77,7 @@ export default function Programacao() {
           <p className="text-xs text-slate-500">PCP · Programação AI (2026) · Somente leitura</p>
         </div>
         <input type="search" className={controle + ' min-w-0 flex-auto sm:max-w-xs'} aria-label="Buscar na programação"
-          placeholder="Buscar PV, cliente, descrição ou MP" value={busca}
+          placeholder="Buscar OP, cliente, descrição ou MP" value={busca}
           onChange={e => {setBusca(e.target.value); irPara(0);}} />
         <select className={controle} aria-label="Filtrar status" value={status}
           onChange={e => {setStatus(e.target.value); irPara(0);}}>
@@ -90,15 +92,15 @@ export default function Programacao() {
           <div ref={grade} className="max-h-[62vh] overflow-auto rounded-xl border border-slate-200">
             <table aria-label="Programação de produção" className="w-max border-separate border-spacing-0 text-left text-sm tabular-nums">
               <thead className="sticky top-0 z-10 bg-slate-100">
-                <tr>{colunas.map((nome,i) => <th scope="col" key={nome}
+                <tr>{colunas.map(({nome,i}) => <th scope="col" key={nome}
                   className={fixa(i) + ' whitespace-nowrap border-b border-slate-300 bg-slate-100 px-3 py-3 text-slate-700'}>{nome}</th>)}</tr>
               </thead>
               <tbody>{itens.slice(inicio,inicio+porPagina).map(r => (
                 <tr key={r.linha} className="group odd:bg-white even:bg-slate-50">
-                  {r.campos.map((campo,i) => <td key={colunas[i]}
+                  {colunas.map(({nome,i}) => <td key={nome}
                     className={fixa(i) + ' border-b border-slate-100 bg-inherit px-3 py-2 group-hover:bg-amber-50 ' +
                       (i === 5 || i === 3 ? 'max-w-96 whitespace-pre-wrap break-words' : 'whitespace-pre') +
-                      ([4,13,14,25,30].includes(i) ? ' text-right' : '')}>{campo}</td>)}
+                      ([4,13,14,25,30].includes(i) ? ' text-right' : '')}>{r.campos[i]}</td>)}
                 </tr>
               ))}</tbody>
             </table>
