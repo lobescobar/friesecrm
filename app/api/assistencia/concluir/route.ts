@@ -20,10 +20,17 @@ function criarSupabaseAutenticado(token: string) {
   });
 }
 
-function formatarConclusao(conclusao: Record<string, unknown>) {
+function formatarConclusao(
+  conclusao: Record<string, unknown>,
+  acoes: { id: string; descricao: string }[]
+) {
   const linhas = Object.entries(conclusao)
     .filter(([, valor]) => valor !== null && valor !== undefined && String(valor).trim())
     .map(([chave, valor]) => {
+      if (chave.startsWith('acao:')) {
+        const acao = acoes.find(item => item.id === chave.slice(5));
+        return `Ação: ${acao?.descricao ?? 'Registro anterior'}\nConclusão: ${String(valor)}`;
+      }
       const rotulo = chave
         .split('_')
         .map((parte) => parte.charAt(0).toUpperCase() + parte.slice(1))
@@ -31,7 +38,7 @@ function formatarConclusao(conclusao: Record<string, unknown>) {
       return `${rotulo}: ${String(valor)}`;
     });
 
-  return linhas.length ? linhas.join('\n') : 'Conclusão registrada no CRM.';
+  return linhas.length ? linhas.join('\n') : 'Nenhuma conclusão de ação registrada.';
 }
 
 export async function POST(request: NextRequest) {
@@ -71,6 +78,7 @@ export async function POST(request: NextRequest) {
         id, numero_chamado, tipo, status, titulo, solicitante_email, responsavel_email,
         orcamento_numero, item_numero, conclusao,
         confirmacao_vendas_enviada_em,
+        acoes:chamados_assistencia_acoes(id, descricao),
         clientes!inner(empresa, nome_fantasia, codigo_cliente)
       `)
       .eq('id', chamadoId)
@@ -120,7 +128,7 @@ export async function POST(request: NextRequest) {
         : '',
       '',
       'Conclusão:',
-      formatarConclusao((chamado.conclusao || {}) as Record<string, unknown>),
+      formatarConclusao((chamado.conclusao || {}) as Record<string, unknown>, chamado.acoes ?? []),
       '',
       `Concluído por: ${user.email}`,
       '',

@@ -12,7 +12,6 @@ import type {
 import {
   STATUS_CHAMADO,
   TIPOS_CHAMADO,
-  CampoChamado,
   obterRotuloStatus,
   obterTipoChamado
 } from '../../../utils/assistenciaTecnica';
@@ -101,62 +100,6 @@ function montarFormulario(chamado: ChamadoAssistenciaTecnica): Formulario {
     conclusao: chamado.conclusao || {},
     observacoes: chamado.observacoes || ''
   };
-}
-
-function CampoFormulario({
-  campo,
-  valor,
-  desabilitado,
-  onChange
-}: {
-  campo: CampoChamado;
-  valor: string | boolean | undefined;
-  desabilitado?: boolean;
-  onChange: (valor: string) => void;
-}) {
-  const classe =
-    'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100';
-
-  return (
-    <label className={campo.tipo === 'textarea' ? 'block sm:col-span-2' : 'block'}>
-      <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
-        {campo.rotulo}{campo.obrigatorio ? ' *' : ''}
-      </span>
-      {campo.tipo === 'textarea' ? (
-        <textarea
-          rows={3}
-          value={String(valor || '')}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={campo.placeholder}
-          disabled={desabilitado}
-          className={`${classe} resize-y`}
-        />
-      ) : campo.tipo === 'select' ? (
-        <select
-          value={String(valor || '')}
-          onChange={(event) => onChange(event.target.value)}
-          disabled={desabilitado}
-          className={classe}
-        >
-          <option value="">Selecione</option>
-          {campo.opcoes?.map((opcao) => (
-            <option key={opcao.valor} value={opcao.valor}>
-              {opcao.rotulo}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          type={campo.tipo || 'text'}
-          value={String(valor || '')}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={campo.placeholder}
-          disabled={desabilitado}
-          className={classe}
-        />
-      )}
-    </label>
-  );
 }
 
 function clienteDoChamado(chamado: ChamadoAssistenciaTecnica) {
@@ -339,6 +282,10 @@ export default function AssistenciaTecnica({
     [chamadoSelecionado?.acoes]
   );
 
+  const historicoAnterior = Object.entries(formulario.conclusao).filter(
+    ([chave, valor]) => !chave.startsWith('acao:') && String(valor).trim()
+  );
+
   const clientesOrdenados = useMemo(
     () =>
       [...clientes].sort((a, b) =>
@@ -498,24 +445,6 @@ export default function AssistenciaTecnica({
       return 'Informe a data prevista para a ação.';
     }
 
-    if (conclusao) {
-      const ausente = tipoAtual.camposConclusao.find(
-        (campo) =>
-          campo.obrigatorio &&
-          !String(formulario.conclusao[campo.chave] || '').trim()
-      );
-
-      if (ausente) return `Preencha o campo ${ausente.rotulo}.`;
-    }
-    if (
-      conclusao &&
-      formulario.tipo === 'problema_peca_friese' &&
-      formulario.conclusao.reposicao_garantia === 'sim' &&
-      (!String(formulario.conclusao.responsavel_pendencia || '').trim() ||
-        !String(formulario.conclusao.prazo_pendencia || '').trim())
-    ) {
-      return 'Informe o responsável e o prazo da reposição ou garantia.';
-    }
     if (formulario.responsavel_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formulario.responsavel_email)) {
       return 'Informe um e-mail válido para o responsável.';
     }
@@ -568,7 +497,7 @@ export default function AssistenciaTecnica({
 
   const cancelarNovaAcao = () => {
     if (chamadoSelecionado) {
-      setFormulario(montarFormulario(chamadoSelecionado));
+      setFormulario((atual) => ({ ...montarFormulario(chamadoSelecionado), conclusao: atual.conclusao }));
     }
     setCriandoNovaAcao(false);
     setMensagem(null);
@@ -597,7 +526,7 @@ export default function AssistenciaTecnica({
       return;
     }
 
-    const resultado = await adicionarAcao(chamadoSelecionado, {
+    const resultado = await adicionarAcao({ ...chamadoSelecionado, conclusao: formulario.conclusao }, {
       descricao,
       responsavel_email: responsavel,
       data_prevista: formulario.data_prevista
@@ -839,7 +768,7 @@ export default function AssistenciaTecnica({
                 </div>
                 <label className="block">
                   <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Tipo de ocorrência *</span>
-                  <select value={formulario.tipo} onChange={(event) => setFormulario((atual) => ({ ...atual, tipo: event.target.value as TipoChamadoAssistencia, dados: {}, conclusao: {} }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
+                  <select value={formulario.tipo} onChange={(event) => setFormulario((atual) => ({ ...atual, tipo: event.target.value as TipoChamadoAssistencia, dados: {} }))} disabled={somenteLeitura} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
                     {TIPOS_CHAMADO.map((tipo) => <option key={tipo.valor} value={tipo.valor}>{tipo.rotulo}</option>)}
                   </select>
                 </label>
@@ -987,6 +916,20 @@ export default function AssistenciaTecnica({
                             {formatarDataHora(acao.created_at)}
                           </span>
                         </div>
+                        <label className="block lg:col-span-3">
+                          <span className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                            Conclusão
+                          </span>
+                          <textarea
+                            aria-label={`Conclusão da ação: ${acao.descricao}`}
+                            rows={3}
+                            readOnly={somenteLeitura}
+                            className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm read-only:bg-slate-50"
+                            placeholder={somenteLeitura ? 'Sem conclusão registrada' : 'Descreva o resultado desta ação'}
+                            value={String(formulario.conclusao[`acao:${acao.id}`] ?? '')}
+                            onChange={(event) => alterarConclusao(`acao:${acao.id}`, event.target.value)}
+                          />
+                        </label>
                       </div>
                     ))}
                   </div>
@@ -998,15 +941,19 @@ export default function AssistenciaTecnica({
               </section>
             ) : null}
 
-            {chamadoSelecionado ? (
-              <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <h3 className="mb-1 text-sm font-extrabold uppercase text-slate-700">Conclusão da ocorrência</h3>
-                <p className="mb-3 text-sm text-slate-500">Preencha os resultados antes de concluir. Vendas receberá a confirmação por e-mail.</p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {tipoAtual.camposConclusao.map((campo) => <CampoFormulario key={campo.chave} campo={campo} valor={formulario.conclusao[campo.chave]} desabilitado={somenteLeitura} onChange={(valor) => alterarConclusao(campo.chave, valor)} />)}
-                </div>
-                {somenteLeitura ? <p className="mt-4 text-sm font-semibold text-green-700">Concluído em {formatarDataHora(chamadoSelecionado.concluido_em)} por {chamadoSelecionado.concluido_por_email || 'usuário do CRM'}.</p> : null}
-              </section>
+            {chamadoSelecionado && historicoAnterior.length > 0 ? (
+              <details className="rounded-xl border border-slate-200 p-4 text-sm">
+                <summary className="cursor-pointer font-bold">Registros anteriores sem ação vinculada</summary>
+                {historicoAnterior.map(([chave, valor]) => (
+                  <div key={chave} className="mt-3 whitespace-pre-wrap break-words">
+                    <strong>{tipoAtual.camposConclusao.find(c => c.chave === chave)?.rotulo ?? chave.replaceAll('_', ' ')}</strong>
+                    <p>{String(valor)}</p>
+                  </div>
+                ))}
+              </details>
+            ) : null}
+            {somenteLeitura && chamadoSelecionado ? (
+              <p className="text-sm font-semibold text-green-700">Concluído em {formatarDataHora(chamadoSelecionado.concluido_em)} por {chamadoSelecionado.concluido_por_email || 'usuário do CRM'}.</p>
             ) : null}
           </div>
         </Modal>

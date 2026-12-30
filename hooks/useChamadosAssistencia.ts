@@ -222,6 +222,7 @@ export function useChamadosAssistencia(
     const { data, error: erroChamado } = await supabase
       .from('chamados_assistencia_tecnica')
       .update({
+        conclusao: chamado.conclusao,
         responsavel_email: dadosAcao.responsavel_email.trim().toLowerCase(),
         data_prevista: dadosAcao.data_prevista,
         dados: {
