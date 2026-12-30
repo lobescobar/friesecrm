@@ -1,3 +1,4 @@
+import PedidoOP from './PedidoOP';
 import Button from '../../ui/Button';
 import type {
   ColunaOrdenacao,
@@ -13,6 +14,7 @@ import {
 } from '../../../utils/historicoOrcamentos';
 
 type TabelaHistoricoOrcamentosProps = {
+  onAbrirPedido?: (pedido: string) => void;
   historico: HistoricoOrcamentoAgrupado[];
   colunaOrdenacao: ColunaOrdenacao;
   direcaoOrdenacao: DirecaoOrdenacao;
@@ -33,6 +35,7 @@ const colunasOrdenaveis: Array<{
 ];
 
 export default function TabelaHistoricoOrcamentos({
+  onAbrirPedido,
   historico,
   colunaOrdenacao,
   direcaoOrdenacao,
@@ -109,7 +112,7 @@ export default function TabelaHistoricoOrcamentos({
                     {formatarData(item.data_emissao)}
                   </td>
                   <td className="px-4 py-3 text-slate-700">
-                    {item.pedido_venda || '-'}
+                    <PedidoOP pedido={item.pedido_venda} onAbrir={onAbrirPedido} />
                   </td>
                   <td className="px-4 py-3 text-slate-700">
                     {formatarData(item.data_fechamento)}
@@ -200,7 +203,7 @@ export default function TabelaHistoricoOrcamentos({
                     Pedido de venda
                   </p>
                   <p className="font-medium text-slate-700">
-                    {item.pedido_venda || '-'}
+                    <PedidoOP pedido={item.pedido_venda} onAbrir={onAbrirPedido} />
                   </p>
                 </div>
 

@@ -23,6 +23,7 @@ type ClienteModalProps = {
   secaoInicial?: ClienteModalSecao;
   onSecaoChange?: (secao: ClienteModalSecao) => void;
   onOrcamentoHistoricoChange?: (numeroOrcamento: string | null) => void;
+  onAbrirPedido?: (pedido: string) => void;
   onAbrirChamado: (chamadoId: string) => void;
   isAdmin: boolean;
   usuarioId: string;
@@ -83,6 +84,7 @@ export default function ClienteModal({
   secaoInicial,
   onSecaoChange,
   onOrcamentoHistoricoChange,
+  onAbrirPedido,
   onAbrirChamado,
   isAdmin,
   usuarioId,
@@ -268,6 +270,7 @@ export default function ClienteModal({
     if (secaoAtiva === 'historico') {
       return (
         <HistoricoCliente
+          onAbrirPedido={onAbrirPedido}
           clienteId={cliente.id}
           aberto
           clienteSegmento={cliente.segmento}

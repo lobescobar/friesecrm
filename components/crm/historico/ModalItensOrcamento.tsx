@@ -1,3 +1,4 @@
+import PedidoOP from './PedidoOP';
 import Button from '../../ui/Button';
 import Modal from '../../ui/Modal';
 import type { HistoricoOrcamentoAgrupado } from '../../../types/historico';
@@ -10,6 +11,7 @@ import {
 } from '../../../utils/historicoOrcamentos';
 
 type ModalItensOrcamentoProps = {
+  onAbrirPedido?: (pedido: string) => void;
   clienteId: string;
   orcamento: HistoricoOrcamentoAgrupado;
   onClose: () => void;
@@ -17,6 +19,7 @@ type ModalItensOrcamentoProps = {
 };
 
 export default function ModalItensOrcamento({
+  onAbrirPedido,
   clienteId,
   orcamento,
   onClose,
@@ -67,7 +70,7 @@ export default function ModalItensOrcamento({
               Pedido venda
             </p>
             <p className="font-semibold text-slate-800">
-              {orcamento.pedido_venda || '-'}
+              <PedidoOP pedido={orcamento.pedido_venda} onAbrir={onAbrirPedido} />
             </p>
           </div>
 

@@ -34,6 +34,7 @@ type HistoricoClienteProps = {
   aberto: boolean;
   clienteSegmento?: string | null;
   orcamentoFocoInicial?: string | null;
+  onAbrirPedido?: (pedido: string) => void;
   onOrcamentoDetalheChange?: (numeroOrcamento: string | null) => void;
 };
 
@@ -42,6 +43,7 @@ export default function HistoricoCliente({
   aberto,
   clienteSegmento,
   orcamentoFocoInicial = null,
+  onAbrirPedido,
   onOrcamentoDetalheChange
 }: HistoricoClienteProps) {
   const { historico, loading, error, carregarHistorico } = useHistoricoCliente(
@@ -446,6 +448,7 @@ export default function HistoricoCliente({
 
           {historicoFiltradoOrdenado.length > 0 ? (
             <TabelaHistoricoOrcamentos
+              onAbrirPedido={onAbrirPedido}
               historico={historicoFiltradoOrdenado}
               colunaOrdenacao={colunaOrdenacao}
               direcaoOrdenacao={direcaoOrdenacao}
@@ -468,6 +471,7 @@ export default function HistoricoCliente({
 
       {orcamentoDetalhado ? (
         <ModalItensOrcamento
+          onAbrirPedido={onAbrirPedido}
           clienteId={clienteId}
           orcamento={orcamentoDetalhado}
           onClose={fecharDetalhes}

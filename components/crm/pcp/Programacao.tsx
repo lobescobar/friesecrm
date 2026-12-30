@@ -41,10 +41,10 @@ function exibir(valor: Registro['valores'][number], i: number) {
   return typeof valor === 'number' ? String(valor).replace('.', ',') : valor;
 }
 
-export default function Programacao() {
+export default function Programacao({ opInicial = '' }: { opInicial?: string }) {
   const [dados, setDados] = useState<Registro[] | null>(null);
   const [erro, setErro] = useState(false);
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useState(normalizar(opInicial));
   const [filtros, setFiltros] = useState<Record<number,string[]>>({});
   const [ordem, setOrdem] = useState<{i:number; sentido:number} | null>(null);
   const [menu, setMenu] = useState({i:0, nome:'', valores:[] as string[]});
@@ -78,7 +78,9 @@ export default function Programacao() {
   const opcoes = [...new Set(linhas.map(r => r.campos[26]).filter(Boolean))].sort();
   const termo = normalizar(busca);
   const base = useMemo(() => linhas.filter(({campos}) =>
-    !termo || colunas.some(({ i }) => campos[i].toLowerCase().includes(termo))), [linhas,termo]);
+    termo && opInicial && termo === normalizar(opInicial)
+      ? normalizar(campos[0]) === termo
+      : !termo || colunas.some(({ i }) => campos[i].toLowerCase().includes(termo))), [linhas,termo,opInicial]);
   const itens = useMemo(() => {
     const ativos = Object.entries(filtros).map(([k,v]) => ({i:Number(k), valores:new Set(v)}));
     const lista = base.filter(r => ativos.every(f => f.valores.has(r.campos[f.i])));

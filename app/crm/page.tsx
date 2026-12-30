@@ -51,6 +51,7 @@ function CRMContent() {
     resetarNavegacao
   } = useNavegacaoCRM();
 
+  const [opInicial, setOpInicial] = useState('');
   const [areaAtiva, setAreaAtiva] = useState<AreaCRM>('funil');
 
   const clienteParametro = navegacaoCRM.cliente;
@@ -439,7 +440,7 @@ function CRMContent() {
           areaAtiva={areaAtivaPermitida}
           isAdmin={isAdmin}
           perfil={profile.role}
-          onChange={setAreaAtiva}
+          onChange={area => { setOpInicial(''); setAreaAtiva(area); }}
         />
 
         {carregamentoInicialClientes ? (
@@ -571,7 +572,7 @@ function CRMContent() {
             ) : null}
 
             {areaAtivaPermitida === 'pcp' ? (
-              isAdmin || profile.role === 'pcp' ? <Programacao /> : (
+              isAdmin || profile.role === 'pcp' ? <Programacao key={opInicial} opInicial={opInicial} /> : (
                 <p className="crm-card rounded-3xl p-6">Programação disponível para PCP e Administração.</p>
               )
             ) : null}
@@ -606,6 +607,11 @@ function CRMContent() {
           secaoInicial={secaoParametro}
           onSecaoChange={alterarSecaoCliente}
           onOrcamentoHistoricoChange={alterarOrcamentoHistorico}
+          onAbrirPedido={isAdmin || profile?.role === 'pcp' ? pedido => {
+            fecharClienteSelecionado();
+            setOpInicial(pedido);
+            setAreaAtiva('pcp');
+          } : undefined}
           onAbrirChamado={abrirChamadoAssistencia}
           isAdmin={isAdmin}
           usuarioId={user?.id || ''}
