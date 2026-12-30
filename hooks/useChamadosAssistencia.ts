@@ -166,17 +166,22 @@ export function useChamadosAssistencia(
           ChamadoAssistenciaTecnica,
           'concluido_em' | 'concluido_por' | 'concluido_por_email'
         >
-      >
+      >,
+    conclusaoEsperada?: string
   ) => {
     setSalvando(true);
     setErro(null);
 
-    const { data, error } = await supabase
+    const consulta = supabase
       .from('chamados_assistencia_tecnica')
       .update(dados)
-      .eq('id', id)
-      .select(SELECT_CHAMADO)
-      .single();
+      .eq('id', id);
+    if (conclusaoEsperada) {
+      consulta.eq('status', 'concluido').eq('concluido_em', conclusaoEsperada);
+    } else {
+      consulta.neq('status', 'concluido');
+    }
+    const { data, error } = await consulta.select(SELECT_CHAMADO).single();
 
     setSalvando(false);
     if (error) {

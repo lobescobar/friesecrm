@@ -541,6 +541,23 @@ export default function AssistenciaTecnica({
     }
   };
 
+  const reativarChamado = async () => {
+    if (!isAdmin || !somenteLeitura || !chamadoSelecionado?.concluido_em || salvando) return;
+    if (!window.confirm(`Reativar o chamado ${chamadoSelecionado.numero_chamado}? As ações e conclusões serão mantidas.`)) return;
+    const resultado = await atualizar(
+      chamadoSelecionado.id,
+      { status: 'aberto' },
+      chamadoSelecionado.concluido_em
+    );
+    if (!resultado) {
+      setMensagem('Não foi possível reativar o chamado. Atualize a página e confira o status.');
+      return;
+    }
+    setChamadoSelecionado(resultado);
+    setFormulario(montarFormulario(resultado));
+    setMensagem('Chamado reativado.');
+  };
+
   const concluirChamado = async () => {
     if (!chamadoSelecionado) return;
     const erroValidacao = validar(true);
@@ -642,6 +659,11 @@ export default function AssistenciaTecnica({
           footer={
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setModalAberto(false)} disabled={salvando}>Fechar</Button>
+              {isAdmin && somenteLeitura ? (
+                <Button onClick={reativarChamado} loading={salvando} loadingText="Reativando...">
+                  Reativar chamado
+                </Button>
+              ) : null}
               {criandoNovaAcao ? (
                 <>
                   <Button
