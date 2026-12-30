@@ -70,8 +70,8 @@ function CRMContent() {
     profile?.role === 'tecnica' && areaAtiva === 'funil'
       ? 'assistencia'
       : !isAdmin &&
-          (areaAtiva === 'administracao' || areaAtiva === 'auditoria')
-        ? 'funil'
+          (areaAtiva === 'pcp' || areaAtiva === 'administracao' || areaAtiva === 'auditoria')
+        ? profile?.role === 'tecnica' ? 'assistencia' : 'funil'
         : areaAtiva;
 
   const areaDependeDaListaDeClientes =
@@ -571,10 +571,8 @@ function CRMContent() {
               />
             ) : null}
 
-            {areaAtivaPermitida === 'pcp' ? (
-              isAdmin || profile.role === 'pcp' ? <Programacao key={opInicial} opInicial={opInicial} /> : (
-                <p className="crm-card rounded-3xl p-6">Programação disponível para PCP e Administração.</p>
-              )
+            {isAdmin && areaAtivaPermitida === 'pcp' ? (
+              <Programacao key={opInicial} opInicial={opInicial} />
             ) : null}
 
             {isAdmin && areaAtivaPermitida === 'administracao' ? (
@@ -607,7 +605,7 @@ function CRMContent() {
           secaoInicial={secaoParametro}
           onSecaoChange={alterarSecaoCliente}
           onOrcamentoHistoricoChange={alterarOrcamentoHistorico}
-          onAbrirPedido={isAdmin || profile?.role === 'pcp' ? pedido => {
+          onAbrirPedido={isAdmin ? pedido => {
             fecharClienteSelecionado();
             setOpInicial(pedido);
             setAreaAtiva('pcp');

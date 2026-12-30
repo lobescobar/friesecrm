@@ -26,7 +26,8 @@ const areasCRM: AreaNavegacaoCRM[] = [
   },
   {
     id: 'pcp',
-    titulo: 'PCP'
+    titulo: 'PCP',
+    adminOnly: true
   },
   {
     id: 'administracao',
