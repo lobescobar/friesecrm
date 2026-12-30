@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { useMemo, useState } from 'react';
+import IconeOrdenacao from '../IconeOrdenacao';
 import Button from '../../ui/Button';
 import LoadingSpinner from '../../ui/LoadingSpinner';
 import {
@@ -202,17 +203,6 @@ function compararOrcamentosPorCampo(
   });
 }
 
-function textoOrdenacao(
-  campo: CampoOrdenacao,
-  ordenacao: OrdenacaoOrcamentos
-) {
-  if (ordenacao.campo !== campo) {
-    return '↕';
-  }
-
-  return ordenacao.direcao === 'desc' ? '↓' : '↑';
-}
-
 function tituloOrdenacao(
   campo: CampoOrdenacao,
   ordenacao: OrdenacaoOrcamentos
@@ -392,12 +382,10 @@ export default function AlertaOrcamentosAbertos({
         type="button"
         onClick={() => alterarOrdenacao(campo)}
         title={tituloOrdenacao(campo, ordenacao)}
-        className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-left font-semibold text-slate-900 hover:bg-amber-100"
+        className="block w-full cursor-pointer whitespace-nowrap px-4 py-3 text-left font-semibold hover:bg-slate-100"
       >
         <span>{texto}</span>
-        <span className="text-xs text-slate-500">
-          {textoOrdenacao(campo, ordenacao)}
-        </span>
+        <IconeOrdenacao direcao={ordenacao.campo === campo ? ordenacao.direcao : undefined} />
       </button>
     );
   }
@@ -577,10 +565,10 @@ export default function AlertaOrcamentosAbertos({
 
           <div className="max-h-[420px] overflow-auto">
             <table className="w-full min-w-[1180px] text-sm">
-              <thead className="sticky top-0 border-b border-slate-200 bg-white">
+              <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-slate-900">
                 <tr>
                   <th
-                    className="px-4 py-3 text-left font-semibold"
+                    className="p-0"
                     aria-sort={
                       ordenacao.campo === 'orcamento'
                         ? ordenacao.direcao === 'desc'
@@ -592,7 +580,7 @@ export default function AlertaOrcamentosAbertos({
                     {botaoOrdenacao('orcamento', 'Orçamento')}
                   </th>
                   <th
-                    className="px-4 py-3 text-left font-semibold"
+                    className="p-0"
                     aria-sort={
                       ordenacao.campo === 'cliente'
                         ? ordenacao.direcao === 'desc'
@@ -604,7 +592,7 @@ export default function AlertaOrcamentosAbertos({
                     {botaoOrdenacao('cliente', 'Cliente')}
                   </th>
                   <th
-                    className="px-4 py-3 text-left font-semibold"
+                    className="p-0"
                     aria-sort={
                       ordenacao.campo === 'emissao'
                         ? ordenacao.direcao === 'desc'
