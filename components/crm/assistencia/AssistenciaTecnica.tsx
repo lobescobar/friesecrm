@@ -12,6 +12,7 @@ import type {
 import {
   STATUS_CHAMADO,
   TIPOS_CHAMADO,
+  classesStatus,
   obterRotuloStatus,
   obterTipoChamado
 } from '../../../utils/assistenciaTecnica';
@@ -105,13 +106,6 @@ function montarFormulario(chamado: ChamadoAssistenciaTecnica): Formulario {
 
 function clienteDoChamado(chamado: ChamadoAssistenciaTecnica) {
   return chamado.clientes?.nome_fantasia || chamado.clientes?.empresa || 'Cliente';
-}
-
-function classesStatus(status: StatusChamadoAssistencia) {
-  if (status === 'concluido') return 'border-green-200 bg-green-50 text-green-800';
-  if (status === 'em_andamento') return 'border-blue-200 bg-blue-50 text-blue-800';
-  if (status === 'aguardando_cliente') return 'border-amber-200 bg-amber-50 text-amber-900';
-  return 'border-slate-200 bg-slate-100 text-slate-700';
 }
 
 function TabelaChamados({

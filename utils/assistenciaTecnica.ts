@@ -224,6 +224,13 @@ export function obterTipoChamado(tipo: TipoChamadoAssistencia) {
   return TIPOS_CHAMADO.find((item) => item.valor === tipo) || TIPOS_CHAMADO[0];
 }
 
+export function classesStatus(status: StatusChamadoAssistencia) {
+  if (status === 'concluido') return 'border-green-200 bg-green-50 text-green-800';
+  if (status === 'em_andamento') return 'border-blue-200 bg-blue-50 text-blue-800';
+  if (status === 'aguardando_cliente') return 'border-amber-200 bg-amber-50 text-amber-900';
+  return 'border-slate-200 bg-slate-100 text-slate-700';
+}
+
 export function obterRotuloStatus(status: StatusChamadoAssistencia) {
   return STATUS_CHAMADO.find((item) => item.valor === status)?.rotulo || status;
 }

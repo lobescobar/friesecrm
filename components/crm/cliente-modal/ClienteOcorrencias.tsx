@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
+import { classesStatus, obterRotuloStatus } from '../../../utils/assistenciaTecnica';
 import type { ChamadoAssistenciaTecnica } from '../../../types';
 
 type OcorrenciaCliente = Pick<
   ChamadoAssistenciaTecnica,
-  'id' | 'numero_chamado' | 'titulo'
+  'id' | 'numero_chamado' | 'titulo' | 'status'
 >;
 
 type ClienteOcorrenciasProps = {
@@ -29,7 +30,7 @@ export default function ClienteOcorrencias({
       setCarregando(true);
       const { data, error } = await supabase
         .from('chamados_assistencia_tecnica')
-        .select('id, numero_chamado, titulo')
+        .select('id, numero_chamado, titulo, status')
         .eq('cliente_id', clienteId)
         .order('created_at', { ascending: false });
 
@@ -72,7 +73,7 @@ export default function ClienteOcorrencias({
           {ocorrencias.map((ocorrencia) => (
             <div
               key={ocorrencia.id}
-              className="grid gap-1 bg-white px-4 py-3 sm:grid-cols-[130px_1fr] sm:items-center sm:gap-4"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-white px-4 py-3"
             >
               <button
                 type="button"
@@ -82,7 +83,10 @@ export default function ClienteOcorrencias({
               >
                 {ocorrencia.numero_chamado}
               </button>
-              <span className="text-sm text-slate-700">{ocorrencia.titulo}</span>
+              <span className={`rounded-full border px-2 py-1 text-xs font-bold ${classesStatus(ocorrencia.status)}`}>
+                {obterRotuloStatus(ocorrencia.status)}
+              </span>
+              <span className="min-w-0 flex-auto basis-44 break-words text-sm text-slate-700">{ocorrencia.titulo}</span>
             </div>
           ))}
         </div>
