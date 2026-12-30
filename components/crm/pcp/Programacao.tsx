@@ -123,8 +123,8 @@ export default function Programacao({ opInicial = '' }: { opInicial?: string }) 
     if (grade.current) grade.current.scrollTop = 0;
   }
   const controle = 'rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-40';
-  const fixa = (i: number) => i === 0 ? 'sticky left-0 w-20 min-w-20 max-w-20' :
-    i === 1 ? 'sticky left-20 border-r border-slate-200' : '';
+  const fixa = (i: number) => i === 0 ? 'sticky left-0 w-14 min-w-14 max-w-14' :
+    i === 1 ? 'sticky left-14 border-r border-slate-200' : '';
   return (
     <section className="crm-card min-w-0 max-w-full overflow-hidden rounded-3xl p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -197,22 +197,24 @@ export default function Programacao({ opInicial = '' }: { opInicial?: string }) 
         !dados ? <p>Carregando programação…</p> : (
         <>
           <div ref={grade} className="max-h-[62vh] overflow-auto rounded-xl border border-slate-200">
-            <table aria-label="Programação de produção" className="w-max border-separate border-spacing-0 text-left text-sm tabular-nums">
+            <table aria-label="Programação de produção" className="w-max border-separate border-spacing-0 text-left text-[12px] leading-4 tabular-nums">
               <thead className="sticky top-0 z-10 bg-slate-50">
                 <tr>{colunas.map(({nome,i}) => <th scope="col" key={nome}
                   aria-sort={ordem?.i === i ? ordem.sentido === 1 ? 'ascending' : 'descending' : 'none'}
                   className={fixa(i) + ' whitespace-nowrap border-b border-slate-200 bg-slate-50 text-left font-semibold text-slate-900 hover:bg-slate-100'}>
                   <div className="flex items-center">
                     <button type="button" title={'Ordenar por '+nome}
-                      className={'cursor-pointer py-3 pl-4 ' + (filtros[i] ? 'underline decoration-amber-600 decoration-2 underline-offset-4' : '')}
+                      className={'cursor-pointer py-2 pl-1.5 text-left ' + (filtros[i] ? 'underline decoration-amber-600 decoration-2 underline-offset-4' : '')}
                       onClick={() => ordenar(i,ordem?.i !== i ? 1 : ordem.sentido === 1 ? -1 : 0)}>
                       {nome}
                     </button>
                     <button type="button" aria-label={'Filtrar '+nome} title={'Filtrar '+nome}
                       aria-haspopup="dialog" aria-pressed={!!filtros[i]}
-                      className="cursor-pointer py-3 pl-1 pr-4 hover:text-blue-700"
+                      className="group/filtro inline-grid h-8 w-6 shrink-0 cursor-pointer place-items-center hover:text-blue-700"
                       onClick={e => abrir(i,nome,e.currentTarget)}>
-                      <IconeOrdenacao direcao={ordem?.i === i ? (ordem.sentido === 1 ? 'asc' : 'desc') : undefined} />
+                      <span className="inline-grid size-[14.4px] place-items-center rounded-sm border border-slate-300 bg-white leading-none group-hover/filtro:border-slate-500 [&>span]:ml-0">
+                        <IconeOrdenacao direcao={ordem?.i === i ? (ordem.sentido === 1 ? 'asc' : 'desc') : undefined} />
+                      </span>
                     </button>
                   </div>
                 </th>)}</tr>
@@ -220,9 +222,9 @@ export default function Programacao({ opInicial = '' }: { opInicial?: string }) 
               <tbody>{itens.slice(inicio,inicio+porPagina).map(r => (
                 <tr key={r.linha} className="group odd:bg-white even:bg-slate-50">
                   {colunas.map(({nome,i}) => <td key={nome}
-                    className={fixa(i) + ' border-b border-slate-100 bg-inherit px-3 py-2 group-hover:bg-amber-50 ' +
-                      (i === 5 || i === 3 ? 'max-w-96 whitespace-pre-wrap break-words' : 'whitespace-pre') +
-                      ([4,13,14,25].includes(i) ? ' text-right' : '')}>{r.campos[i]}</td>)}
+                    className={fixa(i) + ' border-b border-slate-100 bg-inherit px-1.5 py-1 text-left group-hover:bg-amber-50 ' +
+                      (i === 5 ? 'max-w-[280px] whitespace-pre-wrap break-words' :
+                        i === 3 ? 'max-w-[170px] whitespace-pre-wrap break-words' : 'whitespace-pre')}>{r.campos[i]}</td>)}
                 </tr>
               ))}</tbody>
             </table>
