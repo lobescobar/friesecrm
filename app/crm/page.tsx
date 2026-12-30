@@ -26,6 +26,7 @@ import AlertaOrcamentosAbertos from '../../components/crm/orcamentos/AlertaOrcam
 import FunilOrcamentos from '../../components/crm/orcamentos/FunilOrcamentos';
 import NavegacaoAreasCRM from '../../components/crm/pagina/NavegacaoAreasCRM';
 import AssistenciaTecnica from '../../components/crm/assistencia/AssistenciaTecnica';
+import Programacao from '../../components/crm/pcp/Programacao';
 import { OrcamentoAbertoResumo } from '../../hooks/useOrcamentosAbertos';
 import type { ClienteModalSecao } from '../../components/crm/cliente-modal/ClienteModalNav';
 import { limparCachesCRM } from '../../utils/sessionCache';
@@ -570,11 +571,9 @@ function CRMContent() {
             ) : null}
 
             {areaAtivaPermitida === 'pcp' ? (
-              <section className="crm-card rounded-3xl p-6">
-                <h2 className="text-xl font-extrabold text-slate-950">
-                  Planejamento e Controle da Produção (PCP)
-                </h2>
-              </section>
+              isAdmin || profile.role === 'pcp' ? <Programacao /> : (
+                <p className="crm-card rounded-3xl p-6">Programação disponível para PCP e Administração.</p>
+              )
             ) : null}
 
             {isAdmin && areaAtivaPermitida === 'administracao' ? (
