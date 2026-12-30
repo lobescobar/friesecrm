@@ -25,6 +25,10 @@ const areasCRM: AreaNavegacaoCRM[] = [
     titulo: 'Ass. Técnica'
   },
   {
+    id: 'pcp',
+    titulo: 'PCP'
+  },
+  {
     id: 'administracao',
     titulo: 'Administração',
     adminOnly: true
@@ -60,7 +64,7 @@ export default function NavegacaoAreasCRM({
       aria-label="Áreas do CRM"
       className="crm-card mb-4 rounded-3xl p-2 xl:flex xl:h-[74px] xl:items-center"
     >
-      <div className="grid w-full gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="grid w-full gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
         {areasVisiveis.map((area) => {
           const ativa = areaAtiva === area.id;
 

@@ -18,6 +18,7 @@ export type AreaCRM =
   | 'clientes'
   | 'mapa'
   | 'assistencia'
+  | 'pcp'
   | 'administracao'
   | 'auditoria';
 

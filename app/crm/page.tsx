@@ -568,6 +568,14 @@ function CRMContent() {
               />
             ) : null}
 
+            {areaAtivaPermitida === 'pcp' ? (
+              <section className="crm-card rounded-3xl p-6">
+                <h2 className="text-xl font-extrabold text-slate-950">
+                  Planejamento e Controle da Produção (PCP)
+                </h2>
+              </section>
+            ) : null}
+
             {isAdmin && areaAtivaPermitida === 'administracao' ? (
               <section className="space-y-4">
                 <GestaoUsuarios
