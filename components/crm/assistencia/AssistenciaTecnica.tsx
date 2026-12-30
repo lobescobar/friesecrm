@@ -22,6 +22,7 @@ import LoadingSpinner from '../../ui/LoadingSpinner';
 import Modal from '../../ui/Modal';
 
 type Props = {
+  isAdmin: boolean;
   clientes: Cliente[];
   usuarioId: string;
   usuarioEmail: string;
@@ -172,6 +173,7 @@ function TabelaChamados({
 }
 
 export default function AssistenciaTecnica({
+  isAdmin,
   clientes,
   usuarioId,
   usuarioEmail,
@@ -475,8 +477,9 @@ export default function AssistenciaTecnica({
       : await criar(montarDados());
 
     if (resultado) {
-      setModalAberto(false);
-      setMensagem(null);
+      setChamadoSelecionado(resultado);
+      setFormulario(montarFormulario(resultado));
+      setMensagem('Alterações salvas.');
     }
   };
 
@@ -919,12 +922,18 @@ export default function AssistenciaTecnica({
                           <textarea
                             aria-label={`Conclusão da ação: ${acao.descricao}`}
                             rows={3}
-                            readOnly={somenteLeitura}
+                            readOnly={somenteLeitura || salvando || (!isAdmin &&
+                              Boolean(String(chamadoSelecionado.conclusao?.[`acao:${acao.id}`] ?? '').trim()))}
                             className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm read-only:bg-slate-50"
                             placeholder={somenteLeitura ? 'Sem conclusão registrada' : 'Descreva o resultado desta ação'}
                             value={String(formulario.conclusao[`acao:${acao.id}`] ?? '')}
                             onChange={(event) => alterarConclusao(`acao:${acao.id}`, event.target.value)}
                           />
+                          {!isAdmin && !somenteLeitura && (
+                            <span className="text-xs text-slate-500">
+                              Após salvar, somente administradores podem alterar esta conclusão.
+                            </span>
+                          )}
                         </label>
                       </div>
                     ))}

@@ -560,6 +560,7 @@ function CRMContent() {
 
             {areaAtivaPermitida === 'assistencia' ? (
               <AssistenciaTecnica
+                isAdmin={isAdmin}
                 clientes={clientes}
                 usuarioId={user?.id || ''}
                 usuarioEmail={user?.email || profile?.email || ''}
