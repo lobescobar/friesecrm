@@ -57,7 +57,7 @@ export default function Programacao() {
     linha: r.linha, campos: r.valores.map(exibir)
   })), [dados]);
   const opcoes = [...new Set(linhas.map(r => r.campos[26]).filter(Boolean))].sort();
-  const termo = busca.trim().toLowerCase();
+  const termo = busca.trim().toLowerCase().replace(/^0+(?=\d+$)/, '');
   const itens = linhas.filter(({campos}) =>
     (!status || (status === '-' ? !campos[26] : campos[26] === status)) &&
     (!termo || colunas.some(({ i }) => campos[i].toLowerCase().includes(termo))));
